@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#111210" />
+    <title>Afterfly — Artificial dreams</title>
+    <link rel="icon" href="assets/mark.svg" />
+    <link rel="stylesheet" href="src/style.css" />
+    <script type="module" src="src/app.mjs"></script>
+  </head>
+  <body class="stage">
+    <header>
+      <div class="wrap top">
+        <a href="#simulator" class="brand">Afterfly<span>.</span></a>
+        <nav aria-label="Lab">
+          <a href="#simulator" data-page="simulator" aria-current="page"
+            ><i data-icon="pulse"></i>Simulator</a
+          >
+          <a href="#dark" data-page="dark"><i data-icon="moon"></i>Lights out</a>
+          <a href="#print" data-page="print"><i data-icon="iris"></i>Dream print</a>
+          <a href="#evidence" data-page="evidence"><i data-icon="bars"></i>Evidence</a>
+          <a href="#methods" data-page="methods"><i data-icon="book"></i>Methods</a>
+        </nav>
+        <div class="actions">
+          <input type="file" id="import-file" accept=".json,application/json" hidden />
+          <button
+            id="import"
+            class="icon"
+            disabled
+            title="Import and verify a run"
+            aria-label="Import and verify a run"
+          >
+            <i data-icon="upload"></i>Import
+          </button>
+          <button id="export" class="outline" disabled><i data-icon="download"></i>Export</button>
+        </div>
+        <div class="stage-actions">
+          <button
+            id="expand"
+            title="Full screen (F)"
+            aria-label="Full screen"
+            aria-keyshortcuts="F"
+          >
+            <i data-icon="expand"></i>
+          </button>
+          <button
+            id="toggle-controls"
+            aria-controls="controls"
+            aria-expanded="false"
+            title="Toggle controls (C)"
+            aria-keyshortcuts="C"
+          >
+            <i data-icon="panel"></i>Controls
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <div id="notice" hidden role="status">
+        <span></span>
+        <button id="dismiss" aria-label="Dismiss"><i data-icon="x"></i></button>
+      </div>
+      <section id="simulator">
+        <div class="viewer panel" id="viewer">
+          <canvas
+            id="brain"
+            aria-label="3D plot of FlyWire neurons. Drag to rotate. Arrow keys rotate and plus or minus zoom."
+            tabindex="0"
+          ></canvas>
+          <div class="loading" id="loading" role="status">Loading the connectome…</div>
+          <div id="pick" hidden></div>
+          <div class="measure" aria-hidden="true"><span>100 μm</span></div>
+
+          <div class="view-bottom">
+            <div class="phase">
+              <span class="eyebrow" id="phase">Preparing model</span>
+              <div id="signal">FlyWire v783</div>
+            </div>
+
+            <div class="player">
+              <button id="play" disabled aria-label="Play"><i data-icon="play"></i></button>
+              <input
+                type="range"
+                class="seek"
+                id="seek"
+                min="0"
+                max="30"
+                step="0.05"
+                value="0"
+                aria-label="Seek playback"
+                disabled
+              />
+              <span id="timer">0:00 / 0:30</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="dark" hidden>
+        <div class="viewer panel" id="coast-view">
+          <canvas
+            id="coast-brain"
+            tabindex="0"
+            aria-label="Passive propagation in the fly wiring. Drag or use arrows to rotate."
+          ></canvas>
+          <div id="coast-pick" hidden></div>
+          <div class="loading" id="coast-loader" role="status">Computing propagation…</div>
+
+          <div class="measure" aria-hidden="true"><span>100 μm</span></div>
+          <div class="view-bottom">
+            <div class="phase">
+              <span class="eyebrow" id="coast-phase">Preparing</span>
+              <div id="coast-title"></div>
+            </div>
+
+            <div class="player">
+              <button id="coast-play" disabled aria-label="Play waves">
+                <i data-icon="play"></i>
+              </button>
+              <input
+                type="range"
+                class="seek"
+                id="coast-seek"
+                min="0"
+                max="65"
+                step="1"
+                value="18"
+                aria-label="Seek wave"
+                disabled
+              />
+              <span id="coast-number"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div id="backdrop"></div>
+      <aside id="controls" aria-label="Controls" inert>
+        <div class="drawer-head">
+          <button id="collapse" aria-label="Close controls" title="Close controls (Esc)">
+            <i data-icon="x"></i>
+          </button>
+        </div>
+        <div id="simulator-controls">
+          <div class="camera-row split">
+            <span>Camera</span>
+            <div class="toolbox">
+              <button title="Save brain image" aria-label="Save brain image" id="picture">
+                <i data-icon="camera"></i></button
+              ><button title="Reset view" aria-label="Reset view" id="home">
+                <i data-icon="reset"></i></button
+              ><button title="Zoom out" aria-label="Zoom out" id="out">
+                <i data-icon="minus"></i></button
+              ><button title="Zoom in" aria-label="Zoom in" id="in">
+                <i data-icon="plus"></i>
+              </button>
+            </div>
+          </div>
+          <form class="setup panel" id="setup">
+            <div class="specimen">
+              <div class="specimen-head">
+                <span>FlyWire &nbsp; / &nbsp; FAFB v783</span><span>♀</span>
+              </div>
+              <img src="assets/specimen.svg" alt="Fruit fly in profile" width="250" height="155" />
+              <h1>Drosophila melanogaster</h1>
+              <p>139,255 neurons &nbsp;·&nbsp; 2,700,513 links</p>
+            </div>
+            <div class="sequence-group">
+              <div class="split">
+                <h3>Scent order</h3>
+                <button type="button" id="shuffle" class="subtle">
+                  <i data-icon="shuffle"></i>Shuffle
+                </button>
+              </div>
+              <div id="sequence"></div>
+            </div>
+            <div>
+              <label class="split" for="gain"
+                >Memory feedback<output id="level" for="gain">70%</output></label
+              >
+              <input type="range" id="gain" min="0" max="100" value="70" step="1" />
+            </div>
+            <div class="fields">
+              <label
+                >Control
+                <select id="control">
+                  <option value="off">Memory off</option>
+                  <option value="reverse">Reverse order</option>
+                  <option value="scramble">Shuffled cells</option>
+                </select>
+              </label>
+              <label
+                >Seed
+                <span class="seed"
+                  ><input type="number" id="seed" value="42" min="0" max="4294967295" required />
+                  <button type="button" id="dice" aria-label="Random seed" title="Random seed">
+                    <i data-icon="dice"></i>
+                  </button>
+                </span>
+              </label>
+            </div>
+            <button class="primary" type="submit" id="run" disabled>
+              <span>Run experiment</span><i data-icon="arrow"></i>
+            </button>
+          </form>
+          <section class="timeline panel">
+            <div class="split time-top">
+              <div class="transport">
+                <div class="segment" aria-label="Displayed run">
+                  <button data-arm="learned" aria-pressed="true">Learned</button>
+                  <button data-arm="control" aria-pressed="false">Control</button>
+                </div>
+
+                <button id="restart" title="Rewind" aria-label="Rewind">
+                  <i data-icon="back"></i>
+                </button>
+
+                <select id="speed" aria-label="Playback speed">
+                  <option value=".5">0.5×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="2">2×</option>
+                  <option value="4">4×</option>
+                </select>
+              </div>
+              <a class="link" href="#evidence">Results<i data-icon="arrow"></i></a>
+            </div>
+            <div class="tracks">
+              <div class="axis"><span>Phase</span><span>Learned</span><span>Control</span></div>
+              <div class="raster">
+                <div class="stages"><span>Input</span><span>Rest</span></div>
+                <canvas id="trace" aria-hidden="true"></canvas>
+                <div id="cursor"></div>
+                <input
+                  type="range"
+                  aria-label="Playback time"
+                  id="scrub"
+                  min="0"
+                  max="30"
+                  step="0.05"
+                  value="0"
+                />
+              </div>
+            </div>
+            <div class="split legend-row">
+              <div class="legend" id="legend"></div>
+              <span id="matches"></span>
+            </div>
+          </section>
+        </div>
+        <div id="dark-controls" hidden>
+          <div class="camera-row split">
+            <span>Camera</span>
+            <div class="toolbox">
+              <button id="coast-home" aria-label="Reset view"><i data-icon="reset"></i></button
+              ><button id="coast-out" aria-label="Zoom out"><i data-icon="minus"></i></button
+              ><button id="coast-in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+            </div>
+          </div>
+          <section class="setup panel">
+            <div>
+              <h1>Lights out</h1>
+              <p>Three pulses, then no input, noise or added memory.</p>
+            </div>
+            <a class="link" href="#simulator">Change scent order<i data-icon="arrow"></i></a>
+            <div>
+              <h3>Wave gain</h3>
+              <div class="segment" id="gains">
+                <button data-gain="0" aria-pressed="false">1.00×</button>
+                <button data-gain="1" aria-pressed="true">1.52×</button>
+                <button data-gain="2" aria-pressed="false">1.80×</button>
+              </div>
+            </div>
+            <div>
+              <h3>Active neurons</h3>
+              <div class="stat" id="active-count">—</div>
+              <p id="kenyon-count"></p>
+            </div>
+            <div class="split">
+              <h3>Replays in 48 rest steps</h3>
+              <output id="passive-events">—</output>
+            </div>
+            <p id="passive-detail"></p>
+            <p>
+              Each wave passes activity to connected cells. Gain scales the signal. Persistent
+              activity alone does not establish replay.
+            </p>
+            <button class="outline" id="coast-save" disabled>
+              <i data-icon="download"></i>Save all three runs · JSON
+            </button>
+          </section>
+          <section class="timeline panel">
+            <div class="split">
+              <div class="transport">
+                <button id="coast-back" aria-label="First wave"><i data-icon="back"></i></button>
+              </div>
+              <span class="text-muted">Active cells per wave</span>
+            </div>
+            <div class="raster" id="coast-raster">
+              <canvas id="coast-chart" aria-hidden="true"></canvas>
+              <input
+                type="range"
+                id="coast-step"
+                min="0"
+                max="65"
+                value="18"
+                aria-label="Propagation step"
+              />
+            </div>
+            <div class="legend" id="coast-legend"></div>
+          </section>
+        </div>
+      </aside>
+      <section id="print" hidden>
+        <div class="intro">
+          <div>
+            <h1>Dream print</h1>
+            <p>
+              One orbit through 48 moments of rest. Each thread follows a scent’s similarity score.
+            </p>
+          </div>
+        </div>
+        <div class="print-layout">
+          <div class="paper panel">
+            <canvas
+              id="art"
+              aria-label="Radial artwork of the 48 rest steps. The slider selects a sector."
+            ></canvas>
+            <div id="pointer"></div>
+          </div>
+          <div class="panel inspector">
+            <div class="split">
+              <h2>Read the print</h2>
+              <span class="eyebrow" id="print-seed"></span>
+            </div>
+            <div class="segment">
+              <button data-arm="learned" aria-pressed="true">Learned</button>
+              <button data-arm="control" aria-pressed="false">Control</button>
+            </div>
+            <p>
+              Read clockwise from the top. Colored dots mark matches. A white arc spans a complete
+              replay.
+            </p>
+            <label class="split" for="step"
+              >Rest step <output id="step-label" for="step"></output
+            ></label>
+            <input type="range" id="step" min="1" max="48" value="1" />
+            <div id="score-bars"></div>
+            <p id="print-result" aria-live="polite"></p>
+            <button class="outline" id="inspect-step">
+              See this step in the brain<i data-icon="arrow"></i>
+            </button>
+            <button class="primary" id="save-print">
+              <i data-icon="download"></i>Save print · 2400 px
+            </button>
+          </div>
+        </div>
+      </section>
+      <section id="evidence" hidden>
+        <div class="intro">
+          <div>
+            <h1>Evidence</h1>
+            <p id="run-label"></p>
+          </div>
+          <a href="#simulator" class="outline"><i data-icon="back"></i>Simulator</a>
+        </div>
+        <div id="results"></div>
+      </section>
+      <section id="methods" hidden>
+        <div class="intro">
+          <div>
+            <h1>Inside the experiment</h1>
+            <p>What comes from the fly, what we added, and what the results mean.</p>
+          </div>
+        </div>
+        <article class="panel prose">
+          <h2>Can a neural pattern return in silence?</h2>
+          <p>
+            In real fruit flies, researchers have observed certain dopamine neurons reactivate
+            during sleep after courtship learning. Afterfly asks a narrower question. Can an
+            artificial memory rule bring back a sequence of activity patterns derived from a fly’s
+            wiring?
+          </p>
+          <p>
+            “Dream” is a metaphor here. The model has no sleep physiology, awareness or inner visual
+            world. A successful replay shows what the added rule can generate. It cannot establish
+            what a fly experiences.
+          </p>
+          <h2>01 &nbsp; Map the circuit</h2>
+          <p>
+            The dots are 139,255 reconstructed neurons in the FlyWire adult female fruit fly brain,
+            release 783. Each uses one representative position. Curves connect selected pairs of
+            neurons and illustrate connectivity. Their shapes are artistic, not traced axons. Bright
+            pulses follow modeled activity. Click a dot to inspect its FlyWire ID.
+          </p>
+          <p>
+            We sum connection counts across brain regions for each directed pair. All 2,700,513
+            pairs are available for signal propagation. The file contains 34,153,566 synapses after
+            the source dataset’s filtering. Some neurons never activate in this task.
+          </p>
+          <h2>02 &nbsp; Present three cues</h2>
+          <p>
+            We activate one olfactory receptor group per cue. Vinegar uses DM1 (68 cells), geosmin
+            uses DA2 (39), and the pheromone cVA uses DA1 (126). These are simplified proxies. Real
+            odors can stimulate multiple groups.
+          </p>
+          <p>
+            For each isolated cue, five waves of signed activity spread through the graph. We keep
+            the strongest 160 Kenyon cell responses, including ties, and normalize their square
+            roots into a template. These are the three patterns measured during rest.
+          </p>
+          <h2>03 &nbsp; Remove all scent input</h2>
+          <p>
+            Activity resets at the start of rest. A seeded generator produces 48 background bursts
+            in the 5,177 Kenyon cells. Each draws 96 random cell indices with replacement. There is
+            no external cue, and there are no scheduled replay events.
+          </p>
+          <p>
+            An engineered feedback rule amplifies partial matches and passes activity from each
+            learned pattern to the next. The slider scales both effects. This rule adds associations
+            that are absent from the anatomical file. The rest display propagates each resulting
+            burst three hops for context. Those downstream responses do not feed back into the
+            score.
+          </p>
+          <h2>04 &nbsp; Compare like with like</h2>
+          <p>
+            Both arms get identical background bursts. <b>Memory off</b> disables all added
+            feedback. <b>Reverse order</b> keeps amplification but reverses transitions.
+            <b>Shuffled cells</b> applies the same permutation to every memory vector while the
+            decoder keeps the original cell identities.
+          </p>
+          <p>
+            At each step the nearest template wins if its cosine similarity reaches 0.35. A replay
+            requires all three labels in the taught order on consecutive steps. Gray steps break a
+            match. The timeline shows the winning similarity as bar height. Playback seconds are for
+            viewing only.
+          </p>
+          <p>
+            Scoring uses the same templates as training. This favors the engineered memory. A
+            difference between runs does not prove this wiring is necessary, or that biological
+            flies replay these scents.
+          </p>
+          <h2>05 &nbsp; Test the wiring separately</h2>
+          <p>
+            Evidence also tests how reliably the real circuit distinguishes the three cues. For each
+            of eight seeds we split every receptor group into two disjoint halves. We compare the
+            Kenyon cell patterns evoked by all nine pairings of first and second halves. We then
+            repeat with receptor destinations shuffled within each target cell class, keeping the
+            same halves. The shuffling preserves the outgoing weights and the number of incoming
+            edge entries per target. It can produce duplicate pairs. This check does not use the
+            artificial memory rule.
+          </p>
+          <h2>06 &nbsp; Let activity fade</h2>
+          <p>
+            Lights out is a separate experiment. We stimulate one receptor group on each of waves 1,
+            7 and 13, in the last applied order. Every wave carries forward the previous activity.
+            Waves 19–66 are the scored rest period. No background noise or learned feedback enters
+            this run.
+          </p>
+          <p>
+            The gain multiplies the incoming signal before we clip it. The decoder reads each wave
+            using the same cell selection as the original templates. It cannot change activity. High
+            gain can sustain activity in this simplified model without reproducing a learned
+            pattern.
+          </p>
+          <h2>Data and reading</h2>
+          <ul>
+            <li>
+              <a href="https://home.flywire.ai/guidelines">FlyWire Consortium</a> · FAFB v783 ·
+              <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Derived
+              data includes grouped edges, quantized positions, class, sign and odor labels.
+            </li>
+            <li>
+              <a href="https://doi.org/10.1038/s41586-024-07558-y">Dorkenwald et al.</a> ·
+              Whole-brain wiring diagram, 2024.
+            </li>
+            <li>
+              <a href="https://doi.org/10.1038/s41586-024-07686-5">Schlegel et al.</a> · Neuron
+              annotations, 2024.
+            </li>
+            <li>
+              <a href="https://pubmed.ncbi.nlm.nih.gov/30801246/">Dag et al.</a> · Neuronal
+              reactivation during post-learning sleep, 2019.
+            </li>
+          </ul>
+          <a class="link" href="#simulator">Return to the simulator<i data-icon="arrow"></i></a>
+        </article>
+      </section>
+      <footer>
+        <span>Afterfly v1.0 &nbsp; · &nbsp; FlyWire FAFB v783</span
+        ><a href="#methods">Experimental model &nbsp; · &nbsp; Data CC BY-NC 4.0</a>
+      </footer>
+    </main>
+    <dialog id="exports">
+      <div class="split">
+        <h2>Export experiment</h2>
+        <button id="close" aria-label="Close"><i data-icon="x"></i></button>
+      </div>
+      <p id="export-name"></p>
+      <button data-file="json"><i data-icon="file"></i>Run data · JSON</button>
+      <button data-file="csv"><i data-icon="bars"></i>Rest scores · CSV</button>
+      <button data-file="png"><i data-icon="camera"></i>Brain image · PNG</button>
+      <button data-file="link"><i data-icon="link"></i>Copy configuration link</button>
+      <div id="copy-status" role="status"></div>
+    </dialog>
+    <noscript>Afterfly needs JavaScript to run locally.</noscript>
+  </body>
+</html>

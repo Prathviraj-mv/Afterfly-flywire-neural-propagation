@@ -1,0 +1,15 @@
+{
+  "name": "afterfly",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node --test test/model.test.mjs",
+    "build": "node tools/standalone.mjs",
+    "experiment": "node tools/experiment.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "format": "AF01",
+  "neurons": 139255,
+  "pairs": 2700513,
+  "synapses": 34153566,
+  "sha256": "eb04a94bfd3463b99b7b74dddb8e14b12664ef9f360b0c749857278830387e18",
+  "sources": {
+    "classification.csv.gz": "e946b552f4056dfc977707be0674609832c3f64332a22d69dc0d9615e7aae663",
+    "connections.csv.gz": "d49dd692e59e153aa3c83f5257bfc0eff51247b86d7bb183386c6d1622c70fc9",
+    "coordinates.csv.gz": "14337121f451f98c2576cee72c24409ada5aaf7948b7c7ca8de9040296840e05",
+    "neurons.csv.gz": "6a6b3759e635f0f35a677d169052362131ec61d95f55919298b55c43fce4e719",
+    "annotations.tsv": "b214970b55d2fbe0853bba536fdcb9e28730f4eb7ab06f600491df795da683cd"
+  },
+  "annotations": "https://raw.githubusercontent.com/flyconnectome/flywire_annotations/a83b2776d60d5764cef36b927f5f9679c16c47a2/supplemental_files/Supplemental_file1_neuron_annotations.tsv",
+  "codex": "https://storage.googleapis.com/flywire-data/codex/data/fafb/783/",
+  "classes": {
+    "Other": 35488,
+    "olfactory": 2281,
+    "ALPN": 685,
+    "Kenyon_Cell": 5177,
+    "MBON": 96,
+    "DAN": 331,
+    "ALLN": 429,
+    "CX": 2878,
+    "visual": 11426,
+    "optic_lobe_intrinsic": 77382,
+    "mechanosensory": 2674,
+    "gustatory": 408
+  },
+  "channels": {
+    "ORN_DM1": 68,
+    "ORN_DA2": 39,
+    "ORN_DA1": 126
+  }
+}

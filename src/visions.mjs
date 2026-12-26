@@ -1,192 +1,298 @@
-import { random } from './model.mjs';
+/*
+ * Dream is a streamline drawing of one simulated frame. There is deliberately
+ * no classifier, random generator, image asset or frame number in this module.
+ * Coordinates are centered and scaled into a grid before tracing.
+ */
+const { sin, cos, sqrt, abs } = Math;
+const N = 25,
+  stride = N * N,
+  mid = (N - 1) / 2;
 
-// Original point sculptures in camera space. Positive y points down, positive z
-// points towards the viewer. Each point stores xyz followed by linear RGB energy.
-const tau = Math.PI * 2;
-const { sin, cos, sqrt, abs, pow } = Math;
-const amber = [255, 160, 51],
-  ivory = [255, 229, 157],
-  mint = [77, 244, 201];
-
-function line(a, b, t, width, rng) {
-  return a.map((v, i) => v + (b[i] - v) * t + width * (rng() - 0.5));
-}
-
-function orchard(r, t, a, rng) {
-  if (r < 0.04) {
-    return [[0.08 * t * t + 0.028 * cos(a), -0.39 - 0.48 * t, 0.028 * sin(a)], ivory, 0.46];
+function sources(xyz, ids, values) {
+  let mass = 0,
+    x = 0,
+    y = 0,
+    z = 0;
+  for (let j = 0; j < ids.length; j++) {
+    const k = 3 * ids[j],
+      v = values[j];
+    mass += v;
+    x += xyz[k] * v;
+    y += xyz[k + 1] * v;
+    z += xyz[k + 2] * v;
   }
-  if (r < 0.17) {
-    const u = r < 0.14 ? 2 * rng() - 1 : Math.sign(sin(a));
-    const w = sin(Math.PI * t) * u;
-    return [
-      [
-        0.05 + 0.52 * t + 0.06 * w,
-        -0.68 - 0.25 * t - 0.08 * sin(4 * t) + 0.13 * w,
-        0.14 * t + 0.11 * w * w,
-      ],
-      [197, 222, 101],
-      abs(u) === 1 || abs(u) < 0.04 ? 1 : 0.45,
-    ];
-  }
-  const v = t * Math.PI,
-    k = sin(v);
-  const radius = 0.76 * k * (1 + 0.15 * cos(v) + 0.034 * cos(5 * a));
-  const y =
-    0.11 -
-    0.71 * cos(v) +
-    0.24 * Math.exp(-24 * v * v) -
-    0.09 * Math.exp(-22 * (Math.PI - v) ** 2) -
-    0.022 * cos(5 * a);
-  const shine =
-    Math.exp(-13 * ((radius * cos(a) + 0.36) ** 2 + (y + 0.25) ** 2)) * Math.max(0, sin(a));
-  return [
-    [radius * cos(a), y, radius * sin(a)],
-    [255, 66 + 122 * shine, 31 + 69 * shine],
-    0.52 + 0.45 * pow(cos(a), 8) + 1.8 * shine + (sin(a * 43 + 3 * v) > 0.91 ? 0.42 : 0),
-  ];
-}
-
-function mycelium(r, t, a, rng) {
-  // A tilted cap with radially pleated gills, on a curved, tapering stipe.
-  const [x, y, z, s, tilt] =
-    r < 0.52
-      ? [-0.15, 0.79, 0, 1, -0.14]
-      : r < 0.8
-        ? [0.62, 0.8, 0.22, 0.65, 0.26]
-        : [-0.83, 0.78, 0.14, 0.46, -0.28];
-  const part = rng();
-  let u, v, w, color, power;
-  if (part < 0.26) {
-    const radius = 0.067 + 0.06 * (1 - t) ** 3 + 0.009 * cos(12 * a);
-    u = radius * cos(a) + 0.085 * sin(Math.PI * t);
-    v = -1.17 * t;
-    w = radius * sin(a);
-    color = [131, 197, 244];
-    power = 0.36;
-  } else {
-    const gill = part < 0.56;
-    if (gill) a = (Math.round((a * 68) / tau) * tau) / 68;
-    const d = part > 0.95 ? 1 : sqrt(t);
-    const radius = d * (0.67 + 0.016 * sin(7 * a) + 0.01 * cos(13 * a));
-    u = radius * cos(a);
-    w = radius * sin(a);
-    v =
-      -1.12 -
-      (gill ? 0.035 * (1 - d) : 0.49 * pow(1 - d * d, 0.75)) +
-      0.04 * d * sin(a * 4) -
-      w * 0.33;
-    color = gill ? [70, 149, 255] : mint;
-    power = part > 0.95 ? 1.2 : gill ? 0.54 : 0.46 + 0.5 * d;
-  }
-  return [
-    [x + s * (u * cos(tilt) - v * sin(tilt)), y + s * (u * sin(tilt) + v * cos(tilt)), z + s * w],
-    color,
-    power * s,
-  ];
-}
-
-function imago(r, t, a, rng) {
-  const side = rng() < 0.5 ? 1 : -1;
-  if (r < 0.37) {
-    // Two translucent wings with a leading edge, longitudinal veins and cross veins.
-    let across = rng() * 2 - 1;
-    if (r < 0.105) across = Math.sign(across);
-    else if (r < 0.19)
-      across = [-0.69, -0.36, 0.14, 0.56][Math.floor(rng() * 4)] + 0.12 * sin(4 * t);
-    else if (r < 0.202) t = across < 0 ? 0.55 : 0.72;
-    const q = across * 0.29 * pow(sin(t * Math.PI), 0.69) * (0.68 + 0.6 * t);
-    return [
-      [side * (0.14 + 1.22 * t - 0.53 * q), -0.3 + 0.69 * t + q, 0.15 + 0.16 * t + 0.11 * q],
-      r < 0.202 ? ivory : [137, 198, 255],
-      r < 0.202 ? 0.53 : 0.44,
-    ];
-  }
-  if (r < 0.5) {
-    const legs = [
-      [
-        [0.12, -0.36, 0],
-        [0.45, -0.58, -0.2],
-        [0.55, -0.86, -0.26],
-        [0.63, -0.96, -0.33],
-      ],
-      [
-        [0.15, -0.2, 0],
-        [0.57, -0.17, -0.3],
-        [0.92, -0.34, -0.36],
-        [1.08, -0.4, -0.4],
-      ],
-      [
-        [0.18, -0.07, 0],
-        [0.5, 0.22, -0.21],
-        [0.6, 0.66, -0.36],
-        [0.75, 0.88, -0.39],
-      ],
-    ];
-    const leg = legs[Math.floor(rng() * 3)],
-      j = Math.floor(t * 3);
-    const p = line(leg[j], leg[j + 1], t * 3 - j, 0.032 - j * 0.009, rng);
-    p[0] *= side;
-    return [p, amber, 0.51];
-  }
-  if (r < 0.515) {
-    return [[side * (0.04 + 0.12 * t), -0.7 - 0.19 * t, 0.08 + 0.06 * t], ivory, 1];
-  }
-  const [x, y, z, width, height, color] =
-    r < 0.62
-      ? [0.169 * side, -0.58, 0.055, 0.112, 0.163, [255, 33, 9]]
-      : r < 0.68
-        ? [0, -0.59, 0, 0.224, 0.17, ivory]
-        : r < 0.81
-          ? [0, -0.21, 0, 0.247, 0.273, amber]
-          : [0, 0.405, -0.035, 0.233, 0.47, amber];
-  const v = 2 * t - 1,
-    radius = width * sqrt(1 - v * v) * (r >= 0.81 ? 1 - 0.33 * v : 1);
-  const band = r >= 0.81 && sin(31 * t + 1.2 * sin(a)) < -0.46;
-  return [
-    [x + radius * cos(a), y + height * v, z + radius * sin(a)],
-    color,
-    band ? 0.024 : r < 0.68 ? 0.28 : 0.49,
-  ];
-}
-
-export function sculpture(label, count, seed) {
-  const rng = random(seed);
-  const shape = [orchard, mycelium, imago][label];
-  const out = new Float32Array(count * 6);
-  for (let i = 0; i < count; i++) {
-    const [p, color, power] = shape(rng(), rng(), rng() * tau, rng);
-    const grain = (0.29 + rng() ** 4 * 1.88) * power;
-    const fuzz = i % 11 ? 0.009 : 0.19;
+  if (!mass) return null;
+  x /= mass;
+  y /= mass;
+  z /= mass;
+  const points = new Float32Array(3 * ids.length);
+  let variance = 0;
+  for (let j = 0; j < ids.length; j++) {
     for (let k = 0; k < 3; k++) {
-      out[i * 6 + k] = p[k] + (rng() - 0.5) * fuzz;
-      out[i * 6 + 3 + k] = grain * color[k];
+      const delta = xyz[3 * ids[j] + k] - [x, y, z][k];
+      points[3 * j + k] = delta;
+      variance += delta * delta * values[j];
     }
   }
-  return out;
+  const unit = Math.max(1, sqrt(variance / mass) / 5);
+  for (let i = 0; i < points.length; i++) points[i] = mid + points[i] / unit;
+  return { points, center: [x, y, z], unit };
+}
+
+// Each recorded connection contributes a local current along the edge and
+// circulation around it. The circulation is a drawing rule, not an electrical
+// model. The field is a sum, so changing one connection can redirect many lines.
+function currents(xyz, paths, { center, unit }) {
+  const field = new Float32Array(3 * N * stride);
+  for (const [src, dst, power] of paths) {
+    const u = 3 * src,
+      v = 3 * dst;
+    const dx = (xyz[v] - xyz[u]) / unit,
+      dy = (xyz[v + 1] - xyz[u + 1]) / unit,
+      dz = (xyz[v + 2] - xyz[u + 2]) / unit;
+    const length = sqrt(dx * dx + dy * dy + dz * dz);
+    if (!length || power <= 0) continue;
+    const x = mid + ((xyz[u] + xyz[v]) * 0.5 - center[0]) / unit,
+      y = mid + ((xyz[u + 1] + xyz[v + 1]) * 0.5 - center[1]) / unit,
+      z = mid + ((xyz[u + 2] + xyz[v + 2]) * 0.5 - center[2]) / unit;
+    const strength = power / length;
+    let i = 0;
+    for (let k = 0; k < N; k++) {
+      const c = k - z;
+      for (let j = 0; j < N; j++) {
+        const b = j - y;
+        const r0 = 1.5 + c * c + b * b;
+        for (let l = 0; l < N; l++) {
+          const a = l - x,
+            r = r0 + a * a;
+          const f = strength / (r * r);
+          field[i++] += f * (0.44 * dx + dy * c - dz * b);
+          field[i++] += f * (0.44 * dy + dz * a - dx * c);
+          field[i++] += f * (0.44 * dz + dx * b - dy * a);
+        }
+      }
+    }
+  }
+  return field;
+}
+
+// Trilinear sampling keeps paths continuous across voxel boundaries.
+function sample(field, x, y, z, out) {
+  const i = x | 0,
+    j = y | 0,
+    k = z | 0;
+  const a = x - i,
+    b = y - j,
+    c = z - k;
+  const p = 3 * (i + j * N + k * stride);
+  for (let axis = 0; axis < 3; axis++) {
+    const q = p + axis,
+      r = q + N * 3,
+      s = q + stride * 3,
+      t = s + N * 3;
+    out[axis] =
+      (1 - c) *
+        ((1 - b) * ((1 - a) * field[q] + a * field[q + 3]) +
+          b * ((1 - a) * field[r] + a * field[r + 3])) +
+      c *
+        ((1 - b) * ((1 - a) * field[s] + a * field[s + 3]) +
+          b * ((1 - a) * field[t] + a * field[t + 3]));
+  }
+}
+
+export function activityTraces(xyz, { ids, values, paths }) {
+  const origin = sources(xyz, ids, values);
+  if (!origin) return new Float32Array();
+  const field = currents(xyz, paths, origin);
+  const out = new Float32Array(ids.length * 65 * 7);
+  let cursor = 0;
+  const vel = [0, 0, 0];
+  for (let i = 0; i < ids.length; i++) {
+    if (!(values[i] > 0)) continue;
+    const amp = values[i] ** 0.38;
+    for (const sign of [1, -1]) {
+      let x = origin.points[i * 3],
+        y = origin.points[i * 3 + 1],
+        z = origin.points[i * 3 + 2];
+      for (let n = 0; n <= 32; n++) {
+        if (x < 0 || x >= N - 1 || y < 0 || y >= N - 1 || z < 0 || z >= N - 1) {
+          if (n) break;
+          vel.fill(0);
+        } else sample(field, x, y, z, vel);
+        const vx = vel[0],
+          vy = vel[1],
+          vz = vel[2];
+        const speed = sqrt(vx * vx + vy * vy + vz * vz);
+        if (n && speed < 0.00001) break;
+        const inv = 1 / (speed + 1e-9);
+        if (n || sign === 1) {
+          const gain = n === 0 ? amp : (1 - n / 33) * amp;
+          out[cursor++] = (x - mid) / 7;
+          out[cursor++] = (y - mid) / 7;
+          out[cursor++] = (z - mid) / 7;
+          out[cursor++] = gain * (n ? 0.07 + abs(vx) * inv + 0.32 * abs(vz) * inv : 0.65);
+          out[cursor++] = gain * (n ? 0.15 + abs(vy) * inv : 0.83);
+          out[cursor++] = gain * (n ? 0.16 + abs(vz) * inv + 0.51 * abs(vy) * inv : 1);
+          out[cursor++] = (sign * n) / 32;
+        }
+        if (!speed) break;
+        const dt = sign * 0.22 * inv;
+        x += vx * dt;
+        y += vy * dt;
+        z += vz * dt;
+      }
+    }
+  }
+  return out.subarray(0, cursor);
+}
+
+// Upload a frame only when the underlying activity changes. Each vertex is
+// xyz, rgb and signed distance. A zero distance marks the cell itself.
+function acceleratedLayer(canvas) {
+  const gl = canvas.getContext('webgl2', { alpha: false, depth: false, antialias: false });
+  if (!gl) return null;
+  const program = gl.createProgram();
+  function shader(type, source) {
+    const part = gl.createShader(type);
+    gl.shaderSource(part, source);
+    gl.compileShader(part);
+    gl.attachShader(program, part);
+    gl.deleteShader(part);
+  }
+  shader(
+    gl.VERTEX_SHADER,
+    `#version 300 es
+  layout(location=0) in vec3 position;
+  layout(location=1) in vec3 rgb;
+  layout(location=2) in float along;
+  uniform vec4 rotation;
+  uniform vec2 scale;
+  uniform float clock, exposure, radius;
+  out vec3 color;
+  void main(){
+    float depth = rotation.x*position.z - rotation.y*position.x;
+    vec2 xy=vec2(rotation.x*position.x+rotation.y*position.z,
+                 rotation.z*position.y-rotation.w*depth);
+    float d=1./max(0.45,1.14-(rotation.z*depth+rotation.w*position.y)*0.12);
+    gl_Position=vec4(xy*scale*d + vec2(0.,0.1),0.,1.);
+    gl_PointSize=radius;
+    float t=along*0.5-clock*0.32;
+    float pulse=0.7+1.8*max(0.,1.-abs(t-round(t))*12.);
+    color=exposure*d*d*rgb*(radius>3. ? 1.8 : pulse);
+  }`
+  );
+  shader(
+    gl.FRAGMENT_SHADER,
+    `#version 300 es
+  precision highp float;
+  in vec3 color;
+  uniform float radius;
+  out vec4 fragment;
+  void main(){
+    vec2 v=abs(gl_PointCoord-0.5)*2.;
+    float coverage=radius<=1. ? 1. : (1.-v.x)*(1.-v.y);
+    fragment=vec4(color*coverage,1.);
+  }`
+  );
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  gl.useProgram(program);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE);
+  const loc = (name) => gl.getUniformLocation(program, name);
+  const rotation = loc('rotation'),
+    scale = loc('scale'),
+    clock = loc('clock'),
+    exposure = loc('exposure'),
+    radius = loc('radius');
+  const slots = [0, 1].map(() => ({
+    vertices: gl.createBuffer(),
+    edges: gl.createBuffer(),
+    starts: gl.createBuffer(),
+  }));
+  function upload(data) {
+    const slot = slots.find((s) => s.data === data);
+    if (slot) return slot;
+    const dst = slots.shift();
+    slots.push(dst);
+    dst.data = data;
+    const edges = new Uint32Array((2 * data.length) / 7),
+      starts = [];
+    let cursor = 0,
+      root = 0;
+    for (let i = 0; i < data.length / 7; i++) {
+      const t = data[7 * i + 6];
+      if (t === 0) {
+        root = i;
+        starts.push(i);
+      } else {
+        edges[cursor++] = t === -1 / 32 ? root : i - 1;
+        edges[cursor++] = i;
+      }
+    }
+    dst.edgeCount = cursor;
+    dst.cellCount = starts.length;
+    gl.bindBuffer(gl.ARRAY_BUFFER, dst.vertices);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, dst.edges);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, edges.subarray(0, cursor), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, dst.starts);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(starts), gl.STATIC_DRAW);
+    return dst;
+  }
+  return {
+    begin(cy, sy, cx, sx, size, seconds) {
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform4f(rotation, cy, sy, cx, sx);
+      gl.uniform2f(scale, (2 * size) / canvas.width, (-2 * size) / canvas.height);
+      gl.uniform1f(clock, seconds);
+    },
+    draw(data, power, pointsOnly) {
+      const dst = upload(data);
+      gl.bindBuffer(gl.ARRAY_BUFFER, dst.vertices);
+      for (let i = 0; i < 3; i++) {
+        gl.enableVertexAttribArray(i);
+        gl.vertexAttribPointer(i, i === 2 ? 1 : 3, gl.FLOAT, false, 28, i * 12);
+      }
+      if (pointsOnly) {
+        gl.uniform1f(radius, 4);
+        gl.uniform1f(exposure, power / 255);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, dst.starts);
+        gl.drawElements(gl.POINTS, dst.cellCount, gl.UNSIGNED_INT, 0);
+      } else {
+        gl.uniform1f(radius, 1);
+        gl.uniform1f(exposure, (power * 0.31) / 255);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, dst.edges);
+        gl.drawElements(gl.LINES, dst.edgeCount, gl.UNSIGNED_INT, 0);
+        gl.uniform1f(radius, 2);
+        gl.uniform1f(exposure, power / 255);
+        gl.drawArrays(gl.POINTS, 0, data.length / 7);
+      }
+    },
+  };
 }
 
 export function dreamRenderer(canvas, graph) {
   const ctx = canvas.getContext('2d', { alpha: false });
-  const layer = document.createElement('canvas'),
+  let layer = document.createElement('canvas'),
+    gpu = acceleratedLayer(layer),
+    lc;
+  function useCanvas() {
+    gpu = null;
+    layer = document.createElement('canvas');
     lc = layer.getContext('2d');
+  }
+  if (!gpu) useCanvas();
+  else
+    layer.addEventListener('webglcontextlost', () => {
+      useCanvas();
+      resize();
+      canvas.dispatchEvent(new Event('rotate'));
+    });
   const bloom = document.createElement('canvas'),
     bc = bloom.getContext('2d');
-  const count = 42000,
-    rng = random(84);
-  const forms = [0, 1, 2].map((i) => sculpture(i, count, 301 + i));
-  const brain = new Float32Array(count * 6);
-  const dust = new Float32Array(count * 3);
-  const at = (i, k) => (graph.xyz[3 * i + k] * 0.02 - [497, 246, 154][k]) / 265;
-  for (let i = 0; i < count; i++) {
-    const cell = Math.floor((i * graph.n) / count);
-    const energy = 0.18 + 1.25 * rng() ** 5;
-    for (let k = 0; k < 3; k++) {
-      brain[i * 6 + k] = at(cell, k);
-      brain[i * 6 + k + 3] = [131, 164, 225][k] * energy;
-      dust[i * 3 + k] = (rng() - 0.5) * 2;
-    }
-  }
+  let current, lines, prior, oldLines;
   let image,
     pixels,
     w,
@@ -201,10 +307,11 @@ export function dreamRenderer(canvas, graph) {
     h = canvas.height = layer.height = Math.max(1, Math.round(canvas.clientHeight * d));
     bloom.width = Math.max(1, w >> 2);
     bloom.height = Math.max(1, h >> 2);
-    scale = Math.min(w / 3.25, h / 2.65);
-    image = lc.createImageData(w, h);
-    pixels = image.data;
-    new Uint32Array(pixels.buffer).fill(0xff000000);
+    scale = Math.min(w / 3.2, h / 2.22);
+    if (!gpu) {
+      image = lc.createImageData(w, h);
+      pixels = image.data;
+    }
   }
   function add(p, r, g, b, k) {
     pixels[p] += r * k;
@@ -221,100 +328,84 @@ export function dreamRenderer(canvas, graph) {
     add(p + w * 4, r, g, b, k * (1 - u) * v);
     add(p + w * 4 + 4, r, g, b, k * u * v);
   }
-  function draw({ frame, previous, label, blend, seconds, score }) {
-    const from = forms[previous] || brain,
-      to = forms[label] || brain;
-    const a = blend,
-      b = 1 - a,
-      fog = from === to ? 0 : a * b;
-    const angle = yaw + 0.32 * sin(seconds * 0.31);
-    const tilt = pitch + 0.13 * cos(seconds * 0.42);
+  function draw({ frame, previous, blend, seconds, pointsOnly }) {
+    if (frame !== current) {
+      prior = current;
+      oldLines = lines;
+      current = frame;
+      lines = activityTraces(graph.xyz, frame);
+    }
+    const angle = yaw + 0.46 * sin(seconds * 0.27);
+    const tilt = pitch + 0.29 * cos(seconds * 0.34);
     const cy = cos(angle),
       sy = sin(angle),
       cx = cos(tilt),
       sx = sin(tilt);
-    const size = scale * (1 + 0.034 * sin(seconds * 1.1));
-    const intensity = Math.min(2.8, Math.max(0.24, (scale * scale) / 53000));
-    const presence = (from === brain ? 0 : b) + (to === brain ? 0 : a);
-    const wing = (from === forms[2] ? b : 0) + (to === forms[2] ? a : 0);
-    const flap = 0.27 * sin(seconds * 7.2) + 0.1;
-    const lift = wing * sin(flap),
-      fold = wing * (cos(flap) - 1);
-    const breathe = sin(seconds * 0.49) * 0.045;
-    function project(x, y, z, r, g, blue, k) {
-      const depth = cy * z - sy * x;
-      const v = cx * y - sx * depth;
-      const d = 1 / (1.14 - (cx * depth + sx * y) * 0.19);
-      const px = w / 2 + (cy * x + sy * z) * size * d,
-        py = h * 0.48 + v * size * d;
-      light(px, py, r, g, blue, k * d * d);
-    }
-    // Keep the anatomical cloud in the distance as the foreground comes into focus.
-    new Uint32Array(pixels.buffer).fill(0xff000000);
-    for (let i = 0; i < count; i++) {
-      const j = i * 6,
-        k = i * 3;
-      const mist = (i % 13 === 0 ? 0.32 + breathe : 0.013) + fog * 1.35;
-      const span = wing && forms[2][j + 2] > 0.12 ? Math.max(0, abs(forms[2][j]) - 0.16) : 0;
-      const x = b * from[j] + a * to[j] + dust[k] * mist + Math.sign(forms[2][j]) * span * fold;
-      const y = b * from[j + 1] + a * to[j + 1] + dust[k + 1] * mist;
-      const z = b * from[j + 2] + a * to[j + 2] + dust[k + 2] * mist + span * lift;
-      project(
-        x,
-        y,
-        z,
-        b * from[j + 3] + a * to[j + 3],
-        b * from[j + 4] + a * to[j + 4],
-        b * from[j + 5] + a * to[j + 5],
-        intensity * (1 + score * 0.48) * (1 - fog * 1.6)
-      );
-      if (presence && i % 3 === 0)
-        project(
-          brain[j] * 1.34,
-          brain[j + 1] * 1.34,
-          brain[j + 2] - 0.48,
-          98,
-          146,
-          226,
-          presence * 0.32 * intensity
-        );
-      if (i < 1800) {
-        const px = (dust[k] * 0.5 + 0.5 + seconds * 0.0015 * dust[k + 1]) % 1;
-        const py = (dust[k + 1] * 0.5 + 0.5 - seconds * 0.004 * (1.1 + dust[k + 2])) % 1;
-        light(
-          (px < 0 ? px + 1 : px) * w,
-          (py < 0 ? py + 1 : py) * h,
-          174,
-          196,
-          239,
-          (0.1 + 0.6 * dust[k + 2] ** 4) * intensity
-        );
+    const size = scale;
+    const intensity = Math.min(1.85, Math.max(0.22, scale / 285));
+    function paint(data, alpha) {
+      if (!data || alpha <= 0) return;
+      const power = (pointsOnly ? 340 : 124) * intensity * alpha;
+      if (gpu) return gpu.draw(data, power, pointsOnly);
+      let lastX, lastY, rootX, rootY;
+      for (let i = 0; i < data.length; i += 7) {
+        const along = data[i + 6];
+        if (pointsOnly && along !== 0) continue;
+        const x = data[i],
+          y = data[i + 1],
+          z = data[i + 2];
+        const depth = cy * z - sy * x;
+        const v = cx * y - sx * depth;
+        const d = 1 / Math.max(0.45, 1.14 - (cx * depth + sx * y) * 0.12);
+        const px = w / 2 + (cy * x + sy * z) * size * d,
+          py = h * 0.45 + v * size * d;
+        const signal = along * 0.5 - seconds * 0.32;
+        const k =
+          power *
+          d *
+          d *
+          (pointsOnly ? 1.8 : 0.7 + 1.8 * Math.max(0, 1 - abs(signal - Math.round(signal)) * 12));
+        const r = data[i + 3],
+          g = data[i + 4],
+          blue = data[i + 5];
+        if (pointsOnly) {
+          light(px, py, r, g, blue, k * 2);
+          for (let q = -2; q <= 2; q++) {
+            light(px + q, py, r, g, blue, k * 0.3);
+            light(px, py + q, r, g, blue, k * 0.3);
+          }
+        } else {
+          light(px, py, r, g, blue, k);
+          if (along === 0) {
+            rootX = px;
+            rootY = py;
+          } else {
+            if (along === -1 / 32) {
+              lastX = rootX;
+              lastY = rootY;
+            }
+            const dx = lastX - px,
+              dy = lastY - py;
+            const steps = Math.min(12, Math.max(abs(dx), abs(dy)) | 0);
+            for (let j = 1; j < steps; j++) {
+              const xx = (px + (dx * j) / steps) | 0,
+                yy = (py + (dy * j) / steps) | 0;
+              if (xx >= 0 && xx < w && yy >= 0 && yy < h)
+                add((yy * w + xx) * 4, r, g, blue, k * 0.38);
+            }
+          }
+          lastX = px;
+          lastY = py;
+        }
       }
     }
-    // Locations of the strongest displayed connections, separate from the sculptures.
-    const strength = (1 - presence * 0.91) * intensity;
-    for (const [start, end, power, hop] of frame.paths) {
-      const t = (seconds * 0.53 + hop * 0.31 + start * 0.23) % 1;
-      const x = at(start, 0),
-        y = at(start, 1),
-        z = at(start, 2);
-      const dx = at(end, 0) - x,
-        dy = at(end, 1) - y,
-        dz = at(end, 2) - z;
-      for (let j = 0; j < 24; j++) {
-        const f = j / 24;
-        project(
-          x + dx * f,
-          y + dy * f,
-          z + dz * f,
-          130,
-          213,
-          255,
-          strength * (0.085 + Math.max(0, 1 - abs(f - t) * 8) * sqrt(power) * 8)
-        );
-      }
-    }
-    lc.putImageData(image, 0, 0);
+    if (gpu) gpu.begin(cy, sy, cx, sx, size, seconds);
+    else new Uint32Array(pixels.buffer).fill(0xff000000);
+    if (previous && previous === prior && previous !== frame) {
+      paint(oldLines, 1 - blend);
+      paint(lines, blend);
+    } else paint(lines, 1);
+    if (!gpu) lc.putImageData(image, 0, 0);
     bc.drawImage(layer, 0, 0, bloom.width, bloom.height);
     ctx.fillStyle = '#04060d';
     ctx.fillRect(0, 0, w, h);

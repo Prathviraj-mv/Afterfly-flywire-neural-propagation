@@ -474,11 +474,17 @@
           </p>
           <h2>07 &nbsp; Draw a dream</h2>
           <p>
-            Dream uses the same scores as the simulator. The blue cloud samples neuron positions,
-            and moving lights follow a selection of simulated connections. Each recognized scent has
-            a hand-designed shape. The apple, mushrooms and fly are artistic choices. They tell us
-            nothing about what a fly sees or experiences. Matches stay on screen longer than quiet
-            steps. After step 48 a new independent experiment starts with the next seed.
+            Every rest step supplies the positions and simulated activity of cells in the three-hop
+            display, plus up to 90 of the strongest positive signals per hop. Each connection adds a
+            local current along and around its direction. We follow the combined field from each
+            active cell in both directions. Brighter lines start at more active cells. The direction
+            of a line determines its color. The curls are a visual convention, not measured
+            currents. The drawing never receives a scent label or score.
+          </p>
+          <p>
+            Choose <b>Cells only</b> to see where the lines start. The timeline shows relative total
+            activity. Every step gets the same playback time and the next seed follows step 48.
+            Choose <b>Inspect step</b> for the original wiring view and scent classification.
           </p>
           <h2>Data and reading</h2>
           <ul>
@@ -511,7 +517,7 @@
     <dialog id="dream" aria-label="Dream mode" aria-describedby="dream-caption">
       <canvas
         id="vision"
-        aria-label="Particle interpretation of simulated scent matches. Drag to rotate."
+        aria-label="Flow lines from active cells and simulated signal paths. Drag to rotate."
       ></canvas>
       <div class="dream-top">
         <span class="dream-name">Afterfly<span>.</span> <em>Dream</em></span>
@@ -567,9 +573,13 @@
             <button id="dream-learned" aria-pressed="true">Learned</button>
             <button id="dream-control" aria-pressed="false">Control</button>
           </div>
-          <span id="dream-caption">Art drawn from simulated scent matches</span>
-          <button id="dream-jump" title="Jump to the next matching step">
-            Next match<i data-icon="arrow"></i>
+          <span id="dream-caption">Flow from simulated neural activity</span>
+          <button
+            id="dream-cells"
+            aria-pressed="false"
+            title="Show the active cell positions without trails"
+          >
+            <i data-icon="iris"></i>Cells only
           </button>
         </div>
       </div>

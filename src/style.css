@@ -1833,12 +1833,12 @@ dialog [data-file] {
 }
 #dream-bars i {
   flex: 1;
-  background: var(--color);
+  background: var(--tone);
   opacity: 0.58;
 }
 #dream-bars .current {
   opacity: 1;
-  box-shadow: 0 0 15px var(--color);
+  box-shadow: 0 0 15px var(--tone);
   border-block: 2px solid white;
   min-height: 32px;
 }
@@ -1857,7 +1857,8 @@ dialog [data-file] {
 #dream-learned {
   padding-left: 0;
 }
-#dream .segment [aria-pressed='true'] {
+#dream .segment [aria-pressed='true'],
+#dream-cells[aria-pressed='true'] {
   color: var(--tone);
   text-decoration: underline;
   text-underline-offset: 5px;

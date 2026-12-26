@@ -69,9 +69,11 @@ the three labels against the text in the README, and writes the figures
 directly to docs/. The optional `render_loop.py` script uses imageio-ffmpeg
 to encode the three-step orbit for the README. No data is uploaded.
 
-Dream mode uses the same worker and scoring rules as the simulator.
+Dream mode uses the same simulated frames as the simulator.
 `src/dream.mjs` handles the clock, playback and handoff between seeds.
-`src/visions.mjs` builds the three illustrated shapes and projects them in 3D.
+`src/visions.mjs` builds streamlines from the cell positions, amplitudes and
+directed signals in each frame. Keep that computation independent of the
+classifier. Test both a silent frame and a frame with its label changed.
 The browser tests save paused views of steps 46–48 to
 `.cache/checks/dream-{46,47,48}.png`. Review them before updating the
 corresponding files in `docs/`.

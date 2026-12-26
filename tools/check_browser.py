@@ -67,22 +67,28 @@ def test_dream(browser, uri, portable):
     page.wait_for_selector('#dream-play[aria-label="Play dream"]')
     assert page.is_hidden("#dream-share") == portable
     check_stage(page, "#vision")
-    assert page.inner_text("#dream-title") == "No match"
-    page.click("#dream-jump")
-    assert page.input_value("#dream-seek") == "6"
-    assert page.inner_text("#dream-title") == "Geosmin echo"
-    for i, name in enumerate(("Vinegar echo", "Geosmin echo", "Pheromone · replay"), 46):
+    assert page.inner_text("#dream-title") == "2,121 active cells"
+    def pixels():
+        return page.locator("#vision").evaluate("c=>c.toDataURL()")
+    first = pixels()
+    page.click("#dream-cells")
+    assert pixels() != first
+    page.click("#dream-cells")
+    assert pixels() == first
+    for i, count in enumerate(("2,737", "2,876", "2,752"), 46):
         change(page, "#dream-seek", i)
-        assert page.inner_text("#dream-title") == name
+        assert page.inner_text("#dream-title") == count + " active cells"
+        assert pixels() != first
         page.mouse.move(25, 105)
         page.screenshot(path=OUT / f"dream-{i}.png")
     image = download(page, "#dream-photo", "dream.png")
     assert struct.unpack(">II", image.read_bytes()[16:24]) == (1280, 800)
+    learned = pixels()
     page.click("#dream-control")
     assert page.input_value("#dream-seek") == "48"
-    assert page.inner_text("#dream-title") == "No match"
-    assert page.is_disabled("#dream-jump")
+    assert pixels() != learned
     page.click("#dream-learned")
+    assert pixels() == learned
     page.wait_for_selector("#dream-next:enabled")
     page.click("#dream-play")
     page.wait_for_selector('#dream-stat:has-text("Seed 43")')
@@ -97,7 +103,7 @@ def test_dream(browser, uri, portable):
     for width, height in [(320, 630), (844, 390)]:
         page.set_viewport_size({"width": width, "height": height})
         check_stage(page, "#vision")
-        for btn in ("dream-close", "dream-jump", "dream-next", "dream-inspect"):
+        for btn in ("dream-close", "dream-cells", "dream-next", "dream-inspect"):
             rect = page.locator("#" + btn).bounding_box()
             assert 0 <= rect["x"] <= width - rect["width"] + 1
             assert 0 <= rect["y"] <= height - rect["height"] + 1
@@ -112,7 +118,7 @@ def test_dream(browser, uri, portable):
     if not portable:
         page.emulate_media(reduced_motion="reduce")
         page.goto(uri + "?seed=42&step=46#dream")
-        page.wait_for_selector('#dream-title:has-text("Vinegar echo")')
+        page.wait_for_selector('#dream-title:has-text("2,737 active cells")')
         assert page.input_value("#dream-seek") == "46"
         page.click("#dream-full")
         page.wait_for_function("!!document.fullscreenElement")

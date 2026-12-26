@@ -1,18 +1,11 @@
-import { CUES, STEPS } from './model.mjs';
+import { STEPS } from './model.mjs';
 import { icon } from './ui.mjs';
 import { dreamRenderer } from './visions.mjs';
 
-export function nextMatch(labels, index) {
-  for (let offset = 1; offset <= labels.length; offset++) {
-    const at = (index + offset) % labels.length;
-    if (labels[at] >= 0) return at;
-  }
-  return -1;
-}
-
-export function dreamLink(base, settings, track, index) {
+export function dreamLink(base, settings, track, index, pointsOnly = false) {
   const url = new URL(base);
   url.search = new URLSearchParams({ ...settings, track, step: index + 1 });
+  if (pointsOnly) url.searchParams.set('view', 'cells');
   url.hash = 'dream';
   return url.href;
 }
@@ -31,7 +24,7 @@ export function dreamMode(request, inspect, download) {
   const dialog = el('dream'),
     canvas = el('vision');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const neutral = '#b6cbf2';
+  let pointsOnly = false;
   const bars = Array.from({ length: STEPS }, () =>
     el('dream-bars').appendChild(document.createElement('i'))
   );
@@ -48,7 +41,7 @@ export function dreamMode(request, inspect, download) {
     fade,
     previous,
     statusTimer;
-  const sequence = () => run.report[track];
+  const sequence = () => run.frames[track];
   const options = () => run.report.options;
   const following = () => ({ ...options(), seed: (options().seed + 1) >>> 0 });
   function reveal() {
@@ -59,6 +52,10 @@ export function dreamMode(request, inspect, download) {
   }
   function play(active) {
     playing = active;
+    if (!active && previous) {
+      previous = null;
+      draw();
+    }
     last = null;
     el('dream-play').innerHTML = icon(playing ? 'pause' : 'play');
     el('dream-play').setAttribute('aria-label', playing ? 'Pause dream' : 'Play dream');
@@ -66,28 +63,23 @@ export function dreamMode(request, inspect, download) {
   }
   function draw() {
     if (!dialog.open || !run) return;
-    const t = reduced.matches ? 1 : Math.min(1, elapsed / 0.79);
+    const t = reduced.matches || !playing ? 1 : Math.min(1, elapsed / 0.79);
     render.draw({
-      frame: run.frames[track][step],
-      label: sequence().labels[step],
+      frame: sequence()[step],
+      pointsOnly,
       previous,
       blend: t * t * (3 - 2 * t),
       seconds: reduced.matches ? 0 : clock,
-      score: Math.max(...sequence().scores[step]),
     });
   }
-  function select(index, animate = false, origin = -1) {
+  function select(index, animate = false, origin = null) {
     previous = origin;
     step = index;
     elapsed = 0;
-    const label = sequence().labels[step],
-      score = Math.max(...sequence().scores[step]);
-    const cue = CUES[label];
-    const replay = sequence().events.includes(step - 2);
-    dialog.style.setProperty('--tone', cue?.color || neutral);
-    el('dream-title').textContent = cue ? cue.name + (replay ? ' · replay' : ' echo') : 'No match';
+    const frame = sequence()[step];
+    el('dream-title').textContent = frame.ids.length.toLocaleString('en-US') + ' active cells';
     el('dream-stat').textContent =
-      'Seed ' + options().seed + ' · ' + (step + 1) + ' / 48 · ' + score.toFixed(3);
+      'Seed ' + options().seed + ' · ' + (step + 1) + ' / 48 · ' + frame.paths.length + ' paths';
     el('dream-seek').value = step + 1;
     el('dream-seek').setAttribute(
       'aria-valuetext',
@@ -95,19 +87,19 @@ export function dreamMode(request, inspect, download) {
     );
     for (const [i, bar] of bars.entries()) bar.classList.toggle('current', i === step);
     if (!animate) {
-      previous = label;
+      previous = null;
       draw();
     }
   }
-  function setTrack(value, index, animate = false, origin = -1) {
+  function setTrack(value, index, animate = false, origin = null) {
     track = value;
     for (const name of ['learned', 'control'])
       el('dream-' + name).setAttribute('aria-pressed', String(name === track));
+    const totals = sequence().map((frame) => frame.values.reduce((sum, a) => sum + a, 0));
+    const max = Math.max(...totals, 1);
     for (const [i, bar] of bars.entries()) {
-      bar.style.setProperty('--color', CUES[sequence().labels[i]]?.color || '#7f8ba2');
-      bar.style.height = 4 + Math.max(...sequence().scores[i]) * 32 + 'px';
+      bar.style.height = 3 + 26 * (totals[i] / max) ** 2 + 'px';
     }
-    el('dream-jump').disabled = nextMatch(sequence().labels, index) < 0;
     select(index, animate, origin);
   }
   function preload() {
@@ -122,7 +114,7 @@ export function dreamMode(request, inspect, download) {
   }
   function advance() {
     if (!pending) return;
-    const origin = sequence().labels[step];
+    const origin = sequence()[step];
     run = pending;
     setTrack(track, 0, playing, origin);
     preload();
@@ -134,11 +126,10 @@ export function dreamMode(request, inspect, download) {
       last = now;
       clock += delta;
       elapsed += delta;
-      const duration = sequence().labels[step] < 0 ? 0.93 : 2.6;
-      const change = elapsed >= duration;
+      const change = elapsed >= 2.4;
       if (change) {
         if (step === STEPS - 1) advance();
-        else select(step + 1, true, sequence().labels[step]);
+        else select(step + 1, true, sequence()[step]);
       }
       if (!reduced.matches || change) draw();
     }
@@ -158,6 +149,14 @@ export function dreamMode(request, inspect, download) {
     canvas.focus({ preventScroll: true });
     render ||= dreamRenderer(canvas, graph);
     render.resize();
+    pointsOnly =
+      location.hash === '#dream' && new URLSearchParams(location.search).get('view') === 'cells';
+    el('dream-cells').setAttribute('aria-pressed', String(pointsOnly));
+    el('dream-control').textContent = {
+      off: 'Memory off',
+      reverse: 'Reversed',
+      scramble: 'Shuffled',
+    }[options().control];
     setTrack(value, index);
     play(!reduced.matches);
     preload();
@@ -175,6 +174,7 @@ export function dreamMode(request, inspect, download) {
       const url = new URL(location.href);
       url.searchParams.delete('step');
       url.searchParams.delete('track');
+      url.searchParams.delete('view');
       url.hash = 'simulator';
       history.replaceState(null, '', url.href);
     }
@@ -186,9 +186,10 @@ export function dreamMode(request, inspect, download) {
   el('dream-close').onclick = leave;
   el('dream-play').onclick = () => play(!playing);
   el('dream-next').onclick = advance;
-  el('dream-jump').onclick = () => {
-    const index = nextMatch(sequence().labels, step);
-    if (index >= 0) select(index);
+  el('dream-cells').onclick = () => {
+    pointsOnly = !pointsOnly;
+    el('dream-cells').setAttribute('aria-pressed', String(pointsOnly));
+    draw();
   };
   el('dream-seek').oninput = (e) => {
     play(false);
@@ -206,7 +207,7 @@ export function dreamMode(request, inspect, download) {
   el('dream-share').hidden = location.protocol === 'file:';
   el('dream-share').onclick = async () => {
     play(false);
-    const link = dreamLink(location.href, options(), track, step);
+    const link = dreamLink(location.href, options(), track, step, pointsOnly);
     const status = el('dream-status');
     clearTimeout(statusTimer);
     try {

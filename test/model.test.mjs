@@ -18,16 +18,8 @@ import { validate, shuffledInputs } from '../src/validation.mjs';
 import { stepAt } from '../src/print.mjs';
 import { readReport, verifyPair } from '../src/verify.mjs';
 import { coast } from '../src/coast.mjs';
-import { nextMatch, dreamLink, dreamPosition } from '../src/dream.mjs';
-import { sculpture } from '../src/visions.mjs';
-
-test('dream navigation skips silence, wraps, and never invents a control match', () => {
-  const { learned, control } = run(templates, {});
-  assert.equal(nextMatch(learned.labels, 0), 5);
-  assert.equal(nextMatch(learned.labels, 44), 45);
-  assert.equal(nextMatch(learned.labels, 47), 5);
-  assert.equal(nextMatch(control.labels, 0), -1);
-});
+import { dreamLink, dreamPosition } from '../src/dream.mjs';
+import { activityTraces } from '../src/visions.mjs';
 
 test('dream links preserve the project subpath, seed, control, and one-based step', () => {
   const url = new URL(
@@ -43,19 +35,46 @@ test('dream links preserve the project subpath, seed, control, and one-based ste
   assert.equal(url.searchParams.get('seed'), '43');
   assert.equal(url.searchParams.get('control'), 'reverse');
   assert.equal(url.searchParams.get('step'), '48');
+  assert.match(dreamLink(url, config(), 'learned', 1, true), /view=cells#dream$/);
   assert.deepEqual(dreamPosition(url.search), { track: 'control', index: 47 });
   for (const step of [0, 49, 1.5, 'bad'])
     assert.deepEqual(dreamPosition('?track=x&step=' + step), { track: 'learned', index: 0 });
 });
 
-test('dream sculptures are deterministic and have finite, distinct 3D coordinates', () => {
-  const shapes = [0, 1, 2].map((i) => sculpture(i, 1000, 5));
-  for (const [label, shape] of shapes.entries()) {
-    assert.equal(shape.length, 6000);
-    assert.deepEqual(shape, sculpture(label, 1000, 5));
-    assert.ok(shape.every((n, i) => Number.isFinite(n) && (i % 6 < 3 ? Math.abs(n) < 2 : n >= 0)));
-    assert.notDeepEqual(shape, shapes[(label + 1) % 3]);
-  }
+const positions = [0, 0, 0, 100, 20, 5, 10, 70, 25];
+const input = {
+  ids: [0, 1, 2],
+  values: [1, 0.7, 0.4],
+  paths: [
+    [0, 1, 0.35, 0],
+    [1, 2, 0.28, 1],
+  ],
+};
+test('the same neural frame draws identically regardless of label, score or seed', () => {
+  const a = activityTraces(positions, { ...input, label: 0, score: 0.99, seed: 42 });
+  const b = activityTraces(positions, { ...input, label: -1, score: 0, seed: 12345 });
+  assert.deepEqual(a, b);
+  assert.ok(a.length > 3 * 7 && a.every(Number.isFinite));
+});
+test('changing activity, position, signal strength or direction changes the traces', () => {
+  const baseline = activityTraces(positions, input);
+  for (const change of [
+    { values: [0.3, 1, 0.4] },
+    { paths: [[0, 1, 0.15, 0], input.paths[1]] },
+    { paths: [[1, 0, 0.35, 0], input.paths[1]] },
+  ])
+    assert.notDeepEqual(activityTraces(positions, { ...input, ...change }), baseline);
+  assert.notDeepEqual(activityTraces([20, ...positions.slice(1)], input), baseline);
+});
+test('silence draws nothing and removing currents leaves just the cell positions', () => {
+  assert.equal(activityTraces(positions, { ...input, values: [0, 0, 0] }).length, 0);
+  const cells = activityTraces(positions, { ...input, paths: [] });
+  const full = activityTraces(positions, input);
+  assert.equal(cells.length, 21);
+  const starts = [];
+  for (let i = 0; i < full.length; i += 7)
+    if (full[i + 6] === 0) starts.push(...full.subarray(i, i + 7));
+  assert.deepEqual(new Float32Array(starts), cells);
 });
 
 test('unforced activity can persist without an ordered replay', () => {

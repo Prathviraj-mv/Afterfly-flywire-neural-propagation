@@ -174,3 +174,41 @@ and input hashes are in [build_data.py](../tools/build_data.py) and the
 [manifest](../data/manifest.json). The browser checks the graph hash when
 Web Crypto is available. The CLI always checks it. Display-only rendering
 can vary with browser fonts and graphics hardware.
+
+## Drawing the flow
+
+The renderer uses a rest frame from the worker. Its inputs are active cell
+indices, amplitudes, FlyWire coordinates and a list of directed positive
+signals. The list includes up to 90 signals above 0.003 per hop. It can
+include multiple hops involving the same cell. The cell count includes the
+three downstream hops used for display. It does not count spikes.
+
+Each frame is centered on the amplitude-weighted mean position. Five grid
+units correspond to the weighted root mean square distance from that center.
+This keeps the drawing in view, so sizes across frames are relative.
+
+The display samples a vector field on a 25 × 25 × 25 grid. For a signal
+with strength `s`, let `u` be the unit vector from source to target and
+`r` the offset from their midpoint to the grid point. Add the following
+contribution for each signal with distinct endpoints.
+
+```
+s * (0.44 * u + cross(u, r)) / (1.5 + dot(r, r))²
+```
+
+The first term moves along the connection. The cross product curls around
+it. The denominator limits its reach. These are visual choices. The field
+has no physical units and does not feed back into the simulation.
+
+Starting at each active cell, follow the sum forward and backward by up
+to 32 steps of 0.22 grid units, using trilinear interpolation. Line color
+depends on the absolute components of the local direction. Starting
+brightness scales as amplitude to the power 0.38 and fades with distance.
+Cells outside the grid contribute points only. With no active cells the
+canvas is dark. **Cells only** hides every sample except the starting points.
+
+During playback the camera moves and adjacent drawings crossfade. Pause to
+isolate a frame. Timeline bars use the squared ratio of each frame's summed
+activity to the highest sum on its track. Neither the bars nor the drawing
+use the scent decoder. The learned track still includes the feedback from
+section 3. Choose **Memory off** with the default control to remove it.

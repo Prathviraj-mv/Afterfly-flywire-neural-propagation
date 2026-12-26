@@ -2,6 +2,8 @@
 
 A fruit fly brain, three smells, and 48 steps in the dark.
 
+**[Try the live demo](https://prathviraj-mv.github.io/afterfly/)** · Press **R** or choose **Controls → Replay loop** to watch the last three steps.
+
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/simulator.png">
   <img src="docs/afterfly.gif" width="900" alt="Seed 42 in slow motion. Vinegar, geosmin and pheromone light up in sequence across the fly brain.">

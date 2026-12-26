@@ -55,6 +55,7 @@ python -m playwright install chromium
 node tools/standalone.mjs
 python tools/check_browser.py
 python tools/readme_figures.py
+python tools/render_loop.py
 python tools/render_demo.py --stills
 python tools/render_demo.py
 ```
@@ -65,7 +66,8 @@ verify downloaded data against the CLI, and check layout at narrow widths.
 Test screenshots and downloads go to .cache/checks/. The separate
 `readme_figures.py` script captures seed 42 in both conditions, checks
 the three labels against the text in the README, and writes the figures
-directly to docs/. No data is uploaded.
+directly to docs/. The optional `render_loop.py` script uses imageio-ffmpeg
+to encode the three-step orbit for the README. No data is uploaded.
 
 The optional 27-second silent demo uses the actual renderer, including the
 camera moving around the 3D graph. It accelerates rest and slows down the

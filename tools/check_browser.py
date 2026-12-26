@@ -131,6 +131,21 @@ def test_browser(browser, uri, portable):
     assert len(rows) == 96 and rows[45]["replay_start"] == "1"
     page.click("[data-jump]")
     assert "46 / 48" in page.inner_text("#phase")
+    page.keyboard.press("r")
+    page.wait_for_selector('#loop[aria-pressed="true"]', state="attached")
+    page.wait_for_selector('#signal:has-text("Pheromone echo")')
+    page.screenshot(path=OUT / "trails.png")
+    page.wait_for_selector('#signal:has-text("Vinegar echo")')
+    page.mouse.move(100, 300)
+    page.click("#play")
+    position = page.input_value("#seek")
+    drawer(page)
+    page.click('#simulator-controls [data-arm="control"]')
+    assert page.input_value("#seek") == position and page.inner_text("#signal") == "No match"
+    page.click("#loop")
+    assert page.get_attribute("#loop", "aria-pressed") == "false"
+    page.click('#simulator-controls [data-arm="learned"]')
+    drawer(page, False)
     page.click('[data-page="print"]')
     page.wait_for_selector('#art[width="1100"]')
     change(page, "#step", 46)
@@ -157,6 +172,7 @@ def test_browser(browser, uri, portable):
     changed = json.loads(replay.read_text())
     assert changed["options"] == dict(order="102", control="reverse", seed=56, gain=0)
     assert changed["learned"] == changed["control"]
+    assert page.is_disabled("#loop")
     page.set_input_files("#import-file", result)
     page.wait_for_selector("#notice:visible")
     assert "Reproduced" in page.inner_text("#notice")

@@ -2,7 +2,10 @@
 
 A fruit fly brain, three smells, and 48 steps in the dark.
 
-![The first vinegar pulse, shown in orange on the FlyWire wiring map](docs/simulator.png)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/simulator.png">
+  <img src="docs/afterfly.gif" width="900" alt="Seed 42 in slow motion. Vinegar, geosmin and pheromone light up in sequence across the fly brain.">
+</picture>
 
 On the default run, the sequence comes back exactly once. It takes until the last three steps.
 
@@ -20,7 +23,9 @@ The graph and fonts are in the repo. There's nothing to install. To make a singl
 
 ## Look at the last three steps
 
-Open **Evidence** and click **Step 46–48**. Press **C** to open the drawer, then switch between **Learned** and **Control**. Both runs use seed 42 and get exactly the same random input.
+Press **R**. The viewer loops steps 46–48 at a third of normal speed. Orange lingers under green, then gold. The fading colors are a long exposure of earlier steps. The moving dots trace the current step.
+
+Press **C** to open the drawer and switch from **Learned** to **Control**. The loop stays on the same three steps. Both runs use seed 42 and get exactly the same random input.
 
 | | 46 · Vinegar | 47 · Geosmin | 48 · Pheromone |
 | --- | --- | --- | --- |
@@ -31,7 +36,7 @@ The bottom row still has activity. None of it scores high enough to count as a s
 
 ![The full 48-step run. The white line at the far right marks the only complete replay.](docs/replay.png)
 
-Try **seed 45** with the same settings. Neither run finishes the sequence. Across seeds 42–73, 27 of the 32 runs produced at least one replay with feedback. There were 52 replays in total and zero with memory off.
+Try **seed 45** with the same settings. Neither run finishes the sequence, so there's nothing to loop. Across seeds 42–73, 27 of the 32 runs produced at least one replay with feedback. There were 52 replays in total and zero with memory off.
 
 ## Where does the first spark come from?
 
@@ -40,6 +45,8 @@ In the main experiment, it comes from a random number generator.
 The model starts by sending three separate pulses through the wiring map. Each pulse starts in a different group of smell receptors. The names are shorthand for those inputs. Real vinegar, for instance, activates more than the one channel used here.
 
 Afterfly saves each response as a pattern across 5,177 Kenyon cells. Then it clears the activity. At each rest step the program picks 96 cells at random, allowing repeats, and adds a random amount of activity to each.
+
+![The first vinegar pulse, shown in orange on the FlyWire wiring map](docs/simulator.png)
 
 If a burst overlaps enough with a stored pattern, feedback amplifies it. A strong match also gives the next pattern in the taught order a head start. The same patterns are used to score the result. That makes the order we put in fairly easy to get back out.
 
@@ -65,6 +72,8 @@ Start at twelve o'clock and go clockwise. Each slice is one rest step. The threa
 ![The controls drawer with scent order, seed and playback tracks](docs/controls.png)
 
 Drag to rotate, Shift-drag to pan, and scroll or pinch to zoom. Click a neuron for its FlyWire ID. **Space** pauses playback, **F** toggles fullscreen, and **Esc** closes the drawer. The clock measures playback time.
+
+For runs with several replays, open **Evidence**, click the steps you want, then press **R**. Press **R** again or scrub the timeline to leave the loop. The camera button saves the exposure with its trails.
 
 **Export** saves a PNG, a CSV with one row for each of the 96 steps across both runs, or a JSON file. Open **Evidence** first if you want the 32-seed comparison and wiring checks in the JSON. **Import** reruns the pair locally and compares each step to the saved scores. It skips the optional batch results.
 

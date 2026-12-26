@@ -41,6 +41,7 @@ export class Brain {
     this.camera = { yaw: 0, pitch: 0, zoom: 1, panX: 0, panY: 0 };
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.wires = [];
+    this.trails = [];
     const rand = random(777);
     for (let i = 0; i < graph.n; i++) {
       if (rand() > 0.16) continue;
@@ -168,53 +169,65 @@ export class Brain {
     this.paintSignal(fast);
   }
 
-  set(frame, color) {
-    if (this.frame === frame && this.color === color) return;
+  set(frame, color, trails = []) {
+    if (this.frame === frame && this.color === color && !trails.length && !this.trails.length)
+      return;
     this.frame = frame;
     this.color = color;
+    this.trails = trails;
     this.paintSignal();
   }
 
   paintSignal(fast = false) {
     if (!this.base) return;
-    const { w, h, d, frame, x, y, color } = this;
+    const { w, h, d, frame, color } = this;
     const c = buffer(w, h, d);
     c.drawImage(this.base, 0, 0, w, h);
     this.arcs = [];
     if (frame) {
-      c.globalCompositeOperation = 'source-over';
-      const { ids, values, paths } = frame;
-      const size = clamp((this.vertical ? h - 236 : w) / 930, 0.6, 1.4);
-      c.lineWidth = 0.85 * size;
-      if (!fast)
-        for (let j = 0; j < paths.length; j++) {
-          const [a, b, power, hop] = paths[j];
-          const curve = arc(x, y, a, b, ((a % 37) / 37 - 0.5) * 0.92);
-          c.strokeStyle = color;
-          c.globalAlpha = clamp(Math.sqrt(power) * 0.98, 0.08, 0.52) * size;
-          c.beginPath();
-          path(c, curve);
-          c.stroke();
-          if (j % 4 === 0) this.arcs.push([curve, hop]);
-        }
-      for (let j = 0; j < ids.length; j++) {
-        const i = ids[j],
-          k = Math.min(1, Math.sqrt(values[j] * 3));
-        const r = (0.85 + 1.25 * k) * size;
-        if (j % 2 === 0 && !fast) {
-          c.globalAlpha = (0.15 + 0.28 * k) * size;
-          glow(c, x[i], y[i], (5 + 9 * k) * size, color);
-        }
-        c.globalAlpha = (0.4 + 0.6 * k) * Math.min(1, size);
-        c.fillStyle = color;
-        c.beginPath();
-        c.arc(x[i], y[i], r, 0, TAU);
-        c.fill();
+      // Reproject older steps with the current camera. Only the live step emits moving particles.
+      const layers = fast ? [] : this.trails;
+      for (const [i, layer] of layers.entries()) {
+        this.drawLayer(c, layer.frame, layer.color, 0.68 ** (layers.length - i), false);
       }
-      c.globalAlpha = 1;
+      this.drawLayer(c, frame, color, 1, fast);
     }
     this.still = c.canvas;
     this.draw(0);
+  }
+
+  drawLayer(c, frame, color, opacity, fast) {
+    const { x, y, w, h } = this;
+    c.globalCompositeOperation = opacity === 1 ? 'source-over' : 'screen';
+    const { ids, values, paths } = frame;
+    const size = clamp((this.vertical ? h - 236 : w) / 930, 0.6, 1.4);
+    c.lineWidth = 0.85 * size;
+    if (!fast)
+      for (let j = 0; j < paths.length; j++) {
+        const [a, b, power, hop] = paths[j];
+        const curve = arc(x, y, a, b, ((a % 37) / 37 - 0.5) * 0.92);
+        c.strokeStyle = color;
+        c.globalAlpha = clamp(Math.sqrt(power) * 0.98, 0.08, 0.52) * size * opacity;
+        c.beginPath();
+        path(c, curve);
+        c.stroke();
+        if (opacity === 1 && j % 4 === 0) this.arcs.push([curve, hop]);
+      }
+    for (let j = 0; j < ids.length; j++) {
+      const i = ids[j],
+        k = Math.min(1, Math.sqrt(values[j] * 3));
+      const r = (0.85 + 1.25 * k) * size;
+      if (j % 2 === 0 && !fast) {
+        c.globalAlpha = (0.15 + 0.28 * k) * size * opacity;
+        glow(c, x[i], y[i], (5 + 9 * k) * size, color);
+      }
+      c.globalAlpha = (0.4 + 0.6 * k) * Math.min(1, size) * opacity;
+      c.fillStyle = color;
+      c.beginPath();
+      c.arc(x[i], y[i], r, 0, TAU);
+      c.fill();
+    }
+    c.globalAlpha = 1;
   }
 
   draw(time) {

@@ -596,6 +596,21 @@ footer,
   letter-spacing: 0.07em;
   color: #b6b7ad;
 }
+#loop {
+  color: var(--paper);
+  font: 12px var(--mono);
+  padding: 8px 0;
+  gap: 8px;
+}
+#loop kbd {
+  font: 11px var(--mono);
+  border: 1px solid #646661;
+  border-radius: 3px;
+  padding: 0 4px;
+}
+#loop[aria-pressed='true'] {
+  color: var(--red);
+}
 .toolbox {
   margin-right: -8px;
   gap: 6px;

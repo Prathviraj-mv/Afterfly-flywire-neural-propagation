@@ -27,7 +27,7 @@ if __name__ == "__main__":
         ".github/workflows/check.yml", ".gitattributes", ".gitignore", ".prettierrc",
         "README.md", "LICENSE", "CONTRIBUTING.md", "index.html", "package.json",
         "serve.mjs", "src/*.mjs", "src/*.css", "tools/*.mjs", "tools/*.py",
-        "test/*.mjs", "docs/*.md", "docs/*.png", "docs/benchmark.csv",
+        "test/*.mjs", "docs/*.md", "docs/*.png", "docs/*.gif", "docs/benchmark.csv",
         "data/NOTICE.md", "data/manifest.json",
         "data/flywire.bin", "assets/*.ttf", "assets/*-OFL.txt", "assets/mark.svg", "assets/specimen.svg",
     ]:

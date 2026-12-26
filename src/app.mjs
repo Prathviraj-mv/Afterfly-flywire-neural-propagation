@@ -26,6 +26,7 @@ let page,
   id = 0,
   arm = 'learned',
   time = 0,
+  loopStart = null,
   playing = false,
   last = null;
 let batchRequested = false,
@@ -92,12 +93,16 @@ function showPage() {
   $('dark-controls').hidden = page !== 'dark';
   $('controls').scrollTop = 0;
   if (!stage && document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  if (page !== 'simulator') play(false);
+  if (page !== 'simulator') {
+    play(false);
+    if (loopStart !== null) stopLoop();
+  }
   if (page === 'evidence') evidence();
   if (page === 'dark') openPassive();
   else passive.stop();
   if (page === 'print') artwork();
   if (report && page === 'simulator') {
+    show(time);
     brain.resize();
     paintTrace($('trace'), report);
   }
@@ -152,6 +157,29 @@ document.addEventListener('fullscreenchange', () => {
 });
 for (const event of ['pointermove', 'pointerdown', 'focusin', 'wheel'])
   document.addEventListener(event, wake, { passive: true });
+function stopLoop() {
+  loopStart = null;
+  $('loop').setAttribute('aria-pressed', 'false');
+  $('loop').firstChild.textContent = 'Replay loop ';
+}
+function toggleLoop() {
+  if ($('loop').disabled) return;
+  if (loopStart !== null) {
+    stopLoop();
+    show(time);
+    return;
+  }
+  // Keep exactly the same window when switching arms, even when one has no events.
+  const other = arm === 'learned' ? 'control' : 'learned';
+  const events = report[arm].events.length ? report[arm].events : report[other].events;
+  loopStart = events.find((i) => 6 + (i + 3) / 2 > time) ?? events[0];
+  $('loop').setAttribute('aria-pressed', 'true');
+  $('loop').firstChild.textContent = 'Exit loop ';
+  setDrawer(false);
+  show(6 + loopStart / 2);
+  play(true);
+}
+$('loop').onclick = toggleLoop;
 function show(t) {
   time = Math.max(0, Math.min(30, t));
   const stamp = clock(time) + ' / 0:30';
@@ -165,11 +193,15 @@ function show(t) {
   const label = cue ? Number(report.options.order[index]) : report[arm].labels[index];
   const color = CUES[label]?.color || '#9699bd';
   const frame = cue ? frames.cues[label] : frames[arm][index];
-  if (brain.frame === frame && brain.color === color) return;
-  $('viewer').style.setProperty('--cue', color);
-  $('phase').textContent = cue
+  const looping = loopStart !== null;
+  const trailCount = looping ? index - loopStart : 0;
+  const phase = looping ? 'Loop · ' + (arm === 'learned' ? 'Learned' : 'Control') : 'Rest';
+  const title = cue
     ? 'Encoding  ·  0' + (index + 1) + ' / 03'
-    : 'Rest  ·  ' + String(index + 1).padStart(2, '0') + ' / 48';
+    : phase + '  ·  ' + String(index + 1).padStart(2, '0') + ' / 48';
+  if (brain.frame === frame && $('phase').textContent === title) return;
+  $('viewer').style.setProperty('--cue', color);
+  $('phase').textContent = title;
   $('signal').innerHTML = cue
     ? CUES[label].name + '<small>' + CUES[label].type + '</small>'
     : label < 0
@@ -183,7 +215,11 @@ function show(t) {
   );
   const matches = report[arm].events.filter((i) => !cue && i + 2 <= index).length;
   $('matches').textContent = matches + ' complete replay' + (matches === 1 ? '' : 's');
-  brain.set(frame, color);
+  const trails = [];
+  for (let i = index - trailCount; i < index; i++) {
+    trails.push({ frame: frames[arm][i], color: CUES[report[arm].labels[i]]?.color || '#9699bd' });
+  }
+  brain.set(frame, color, trails);
 }
 function play(on) {
   playing = !!(on && report && !busy && page === 'simulator');
@@ -195,7 +231,14 @@ function play(on) {
 }
 function tick(now) {
   if (playing && !document.hidden) {
-    if (last !== null) show(time + (Math.min(250, now - last) / 1000) * Number($('speed').value));
+    if (last !== null) {
+      const dt = (Math.min(250, now - last) / 1000) * Number($('speed').value);
+      if (loopStart === null) show(time + dt);
+      else {
+        const start = 6 + loopStart / 2;
+        show(start + ((time - start + dt / 3) % 1.5));
+      }
+    }
     if (time >= 30) play(false);
     last = now;
     brain.draw(now);
@@ -299,6 +342,8 @@ $('import-file').onchange = async (e) => {
   }
 };
 function execute(options, buffer, saved) {
+  stopLoop();
+  $('loop').disabled = true;
   setDrawer(false);
   passive.reset();
   reference = saved;
@@ -359,6 +404,10 @@ async function boot() {
       reference = null;
     }
     frames = data.frames;
+    $('loop').disabled = !report.learned.events.length && !report.control.events.length;
+    $('loop').title = $('loop').disabled
+      ? 'No complete replay in either run'
+      : 'Loop a replay in slow motion (R)';
     busy = false;
     $('import').disabled = false;
     $('run').disabled = $('play').disabled = $('seek').disabled = $('export').disabled = false;
@@ -636,10 +685,12 @@ for (const b of all('[data-arm]')) b.onclick = () => selectArm(b.dataset.arm);
 $('play').onclick = () => play(!playing);
 $('restart').onclick = () => {
   play(false);
+  stopLoop();
   show(0);
 };
 $('seek').oninput = $('scrub').oninput = (e) => {
   play(false);
+  stopLoop();
   show(e.target.valueAsNumber);
 };
 $('picture').onclick = saveImage;
@@ -661,6 +712,7 @@ document.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.target.matches('input, select, textarea'))
     return;
   if (e.key.toLowerCase() === 'c') setDrawer($('controls').inert);
+  if (e.key.toLowerCase() === 'r' && page === 'simulator') toggleLoop();
   if (e.key.toLowerCase() === 'f' && !$('expand').hidden && $('controls').inert)
     $('expand').click();
   if (e.code === 'Space' && !e.target.closest('button,a')) {

@@ -18,6 +18,45 @@ import { validate, shuffledInputs } from '../src/validation.mjs';
 import { stepAt } from '../src/print.mjs';
 import { readReport, verifyPair } from '../src/verify.mjs';
 import { coast } from '../src/coast.mjs';
+import { nextMatch, dreamLink, dreamPosition } from '../src/dream.mjs';
+import { sculpture } from '../src/visions.mjs';
+
+test('dream navigation skips silence, wraps, and never invents a control match', () => {
+  const { learned, control } = run(templates, {});
+  assert.equal(nextMatch(learned.labels, 0), 5);
+  assert.equal(nextMatch(learned.labels, 44), 45);
+  assert.equal(nextMatch(learned.labels, 47), 5);
+  assert.equal(nextMatch(control.labels, 0), -1);
+});
+
+test('dream links preserve the project subpath, seed, control, and one-based step', () => {
+  const url = new URL(
+    dreamLink(
+      'https://example.org/afterfly/#simulator',
+      config({ seed: 43, control: 'reverse' }),
+      'control',
+      47
+    )
+  );
+  assert.equal(url.pathname, '/afterfly/');
+  assert.equal(url.hash, '#dream');
+  assert.equal(url.searchParams.get('seed'), '43');
+  assert.equal(url.searchParams.get('control'), 'reverse');
+  assert.equal(url.searchParams.get('step'), '48');
+  assert.deepEqual(dreamPosition(url.search), { track: 'control', index: 47 });
+  for (const step of [0, 49, 1.5, 'bad'])
+    assert.deepEqual(dreamPosition('?track=x&step=' + step), { track: 'learned', index: 0 });
+});
+
+test('dream sculptures are deterministic and have finite, distinct 3D coordinates', () => {
+  const shapes = [0, 1, 2].map((i) => sculpture(i, 1000, 5));
+  for (const [label, shape] of shapes.entries()) {
+    assert.equal(shape.length, 6000);
+    assert.deepEqual(shape, sculpture(label, 1000, 5));
+    assert.ok(shape.every((n, i) => Number.isFinite(n) && (i % 6 < 3 ? Math.abs(n) < 2 : n >= 0)));
+    assert.notDeepEqual(shape, shapes[(label + 1) % 3]);
+  }
+});
 
 test('unforced activity can persist without an ordered replay', () => {
   const base = coast(graph, templates, '012');

@@ -69,6 +69,13 @@ the three labels against the text in the README, and writes the figures
 directly to docs/. The optional `render_loop.py` script uses imageio-ffmpeg
 to encode the three-step orbit for the README. No data is uploaded.
 
+Dream mode uses the same worker and scoring rules as the simulator.
+`src/dream.mjs` handles the clock, playback and handoff between seeds.
+`src/visions.mjs` builds the three illustrated shapes and projects them in 3D.
+The browser tests save paused views of steps 46–48 to
+`.cache/checks/dream-{46,47,48}.png`. Review them before updating the
+corresponding files in `docs/`.
+
 The optional 27-second silent demo uses the actual renderer, including the
 camera moving around the 3D graph. It accelerates rest and slows down the
 last replay for readability. Titles describe the reference result for seed

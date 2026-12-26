@@ -62,6 +62,6 @@ self.onmessage = ({ data }) => {
     );
     self.postMessage({ kind, id, report, frames });
   } catch (e) {
-    self.postMessage({ id, error: e.message });
+    self.postMessage({ kind, id, error: e.message });
   }
 };

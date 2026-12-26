@@ -1,6 +1,7 @@
 import { CUES, DEFAULTS, DIGEST, config, unpack } from './model.mjs';
 import { Brain } from './brain.mjs';
 import { darkLab } from './dark.mjs';
+import { dreamMode, dreamPosition } from './dream.mjs';
 import { readReport, verifyPair } from './verify.mjs';
 import { drawPrint, stepAt } from './print.mjs';
 import { icon, cueLegend, renderSequence, paintTrace, setSeek } from './ui.mjs';
@@ -8,6 +9,32 @@ import { icon, cueLegend, renderSequence, paintTrace, setSeek } from './ui.mjs';
 const $ = (id) => document.getElementById(id);
 const all = (selector) => document.querySelectorAll(selector);
 const passive = darkLab(wake);
+const dream = dreamMode(
+  (options) => worker.postMessage({ kind: 'dream', id, options }),
+  (current, track, index) => {
+    if (current.report !== report) {
+      id++;
+      passive.reset();
+      batchRequested = false;
+      fill(current.report.options);
+      applyRun(current, false);
+    }
+    selectArm(track);
+    show(6 + index / 2);
+  },
+  download
+);
+function openDream() {
+  if (!report || busy || page !== 'simulator') return;
+  play(false);
+  stopLoop();
+  show(time);
+  setDrawer(false);
+  const index = time < 6 ? 0 : Math.min(47, Math.floor((time - 6) * 2));
+  const start = location.hash === '#dream' ? dreamPosition(location.search) : { track: arm, index };
+  dream.enter(brain.g, { report, frames }, start.track, start.index);
+}
+$('dream-enter').onclick = openDream;
 function openPassive() {
   if (!report || busy) return;
   passive.enter(brain.g, report.options, () =>
@@ -75,6 +102,7 @@ function stateUrl(options) {
   return url;
 }
 function showPage() {
+  if (location.hash !== '#dream') dream.leave();
   page = location.hash.slice(1);
   if (!['simulator', 'evidence', 'methods', 'print', 'dark'].includes(page)) page = 'simulator';
   for (const a of all('nav a')) {
@@ -105,6 +133,7 @@ function showPage() {
     show(time);
     brain.resize();
     paintTrace($('trace'), report);
+    if (location.hash === '#dream') openDream();
   }
   window.scrollTo(0, 0);
 }
@@ -342,6 +371,7 @@ $('import-file').onchange = async (e) => {
   }
 };
 function execute(options, buffer, saved) {
+  $('dream-enter').disabled = true;
   stopLoop();
   $('loop').disabled = true;
   setDrawer(false);
@@ -379,6 +409,13 @@ async function boot() {
     fail(e.message || 'Could not start the model worker. Run the local server and refresh.');
   worker.onmessage = ({ data }) => {
     if (data.id !== id) return;
+    if (data.kind === 'dream') {
+      if (data.error) {
+        dream.leave();
+        notify('Could not prepare the next dream. ' + data.error);
+      } else dream.receive(data);
+      return;
+    }
     if (data.error) {
       fail(data.error);
       return;
@@ -393,38 +430,43 @@ async function boot() {
       if (page === 'evidence') batchView();
       return;
     }
-    const autoplay = !!report;
-    report = data.report;
-    if (reference) {
-      notify(
-        verifyPair(reference, report)
-          ? 'Reproduced both runs. All 96 steps match the imported scores.'
-          : 'Mismatch. The regenerated pair differs from this file. Showing the newly computed result.'
-      );
-      reference = null;
-    }
-    frames = data.frames;
-    $('loop').disabled = !report.learned.events.length && !report.control.events.length;
-    $('loop').title = $('loop').disabled
-      ? 'No complete replay in either run'
-      : 'Loop a replay in slow motion (R)';
-    busy = false;
-    $('import').disabled = false;
-    $('run').disabled = $('play').disabled = $('seek').disabled = $('export').disabled = false;
-    $('picture').disabled = $('save-print').disabled = $('inspect-step').disabled = false;
-    $('loading').hidden = true;
-    $('pick').hidden = true;
-    if (autoplay) history.replaceState(null, '', stateUrl(report.options).search + location.hash);
-    feedback();
-    time = 0;
-    selectArm('learned');
-    paintTrace($('trace'), report);
-    play(autoplay);
-    if (page === 'evidence') evidence();
-    if (page === 'dark') openPassive();
+    applyRun(data, !!report);
   };
   execute(initial, buffer);
   requestAnimationFrame(tick);
+}
+function applyRun(data, autoplay) {
+  const updateUrl = !!report;
+  report = data.report;
+  if (reference) {
+    notify(
+      verifyPair(reference, report)
+        ? 'Reproduced both runs. All 96 steps match the imported scores.'
+        : 'Mismatch. The regenerated pair differs from this file. Showing the newly computed result.'
+    );
+    reference = null;
+  }
+  frames = data.frames;
+  $('dream-enter').disabled = false;
+  $('loop').disabled = !report.learned.events.length && !report.control.events.length;
+  $('loop').title = $('loop').disabled
+    ? 'No complete replay in either run'
+    : 'Loop a replay in slow motion (R)';
+  busy = false;
+  $('import').disabled = false;
+  $('run').disabled = $('play').disabled = $('seek').disabled = $('export').disabled = false;
+  $('picture').disabled = $('save-print').disabled = $('inspect-step').disabled = false;
+  $('loading').hidden = true;
+  $('pick').hidden = true;
+  if (updateUrl) history.replaceState(null, '', stateUrl(report.options).search + location.hash);
+  feedback();
+  time = 0;
+  selectArm('learned');
+  paintTrace($('trace'), report);
+  play(autoplay);
+  if (page === 'evidence') evidence();
+  if (page === 'dark') openPassive();
+  if (location.hash === '#dream') openDream();
 }
 function evidence() {
   if (!report || busy) {
@@ -546,10 +588,10 @@ function batchView() {
     matrix('shuffled', 'Shuffled targets') +
     '</div><p>Each square shows mean cosine similarity over eight splits. Rows use the first half, columns the second. Separation is the diagonal mean minus the off-diagonal mean. Higher means the response is more specific to its scent.</p>';
 }
-function download(file, name) {
+function download(file, name, seed = report.options.seed) {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(file);
-  link.download = 'afterfly-' + report.options.seed + name;
+  link.download = 'afterfly-' + seed + name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 }
@@ -713,6 +755,7 @@ document.addEventListener('keydown', (e) => {
     return;
   if (e.key.toLowerCase() === 'c') setDrawer($('controls').inert);
   if (e.key.toLowerCase() === 'r' && page === 'simulator') toggleLoop();
+  if (e.key.toLowerCase() === 'd') openDream();
   if (e.key.toLowerCase() === 'f' && !$('expand').hidden && $('controls').inert)
     $('expand').click();
   if (e.code === 'Space' && !e.target.closest('button,a')) {

@@ -1,5 +1,7 @@
 import { CUES, STEPS } from './model.mjs';
 const paths = {
+  stars: 'M10 3Q10 12 2 13Q10 14 10 22Q11 14 19 13Q11 12 10 3ZM19 2v6M16 5h6',
+  next: 'M19 5v14M5 5v14l11-7z',
   panel: 'M3 4h18v16H3zM14 4v16',
   upload: 'M12 15V3M6 9l6-6 6 6M4 15v5h16v-5',
   iris: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M12 10Q6 10 8 4M14 12q0-6 6-4M12 14q6 0 4 6M10 12q0 6-6 4',

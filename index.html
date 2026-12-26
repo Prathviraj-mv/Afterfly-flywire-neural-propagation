@@ -71,6 +71,9 @@
           <div class="loading" id="loading" role="status">Loading the connectome…</div>
           <div id="pick" hidden></div>
           <div class="measure" aria-hidden="true"><span>100 μm</span></div>
+          <button id="dream-enter" disabled aria-keyshortcuts="D" title="Enter dream mode (D)">
+            <i data-icon="stars"></i>Dream
+          </button>
 
           <div class="view-bottom">
             <div class="phase">
@@ -469,6 +472,14 @@
             gain can sustain activity in this simplified model without reproducing a learned
             pattern.
           </p>
+          <h2>07 &nbsp; Draw a dream</h2>
+          <p>
+            Dream uses the same scores as the simulator. The blue cloud samples neuron positions,
+            and moving lights follow a selection of simulated connections. Each recognized scent has
+            a hand-designed shape. The apple, mushrooms and fly are artistic choices. They tell us
+            nothing about what a fly sees or experiences. Matches stay on screen longer than quiet
+            steps. After step 48 a new independent experiment starts with the next seed.
+          </p>
           <h2>Data and reading</h2>
           <ul>
             <li>
@@ -497,6 +508,72 @@
         ><a href="#methods">Experimental model &nbsp; · &nbsp; Data CC BY-NC 4.0</a>
       </footer>
     </main>
+    <dialog id="dream" aria-label="Dream mode" aria-describedby="dream-caption">
+      <canvas
+        id="vision"
+        aria-label="Particle interpretation of simulated scent matches. Drag to rotate."
+      ></canvas>
+      <div class="dream-top">
+        <span class="dream-name">Afterfly<span>.</span> <em>Dream</em></span>
+        <div class="dream-tools">
+          <button
+            id="dream-share"
+            aria-label="Copy link to this step"
+            title="Copy link to this step"
+          >
+            <i data-icon="link"></i>
+          </button>
+          <button id="dream-photo" aria-label="Save dream image" title="Save dream image">
+            <i data-icon="camera"></i>
+          </button>
+          <button id="dream-full" aria-label="Toggle full screen" title="Full screen (F)">
+            <i data-icon="expand"></i>
+          </button>
+          <button id="dream-close" title="Exit dream mode (Esc)">
+            <i data-icon="sun"></i>Wake
+          </button>
+        </div>
+      </div>
+      <div id="dream-status" hidden role="status"></div>
+      <div class="dream-bottom">
+        <div class="dream-readout">
+          <div>
+            <div id="dream-stat"></div>
+            <h2 id="dream-title"></h2>
+          </div>
+          <button id="dream-inspect" title="Open this seed and step in the simulator">
+            Inspect step<i data-icon="arrow"></i>
+          </button>
+        </div>
+        <div class="dream-track">
+          <button id="dream-play" aria-label="Play dream"></button>
+          <div class="dream-strip">
+            <div id="dream-bars" aria-hidden="true"></div>
+            <input
+              id="dream-seek"
+              aria-label="Dream step"
+              type="range"
+              min="1"
+              max="48"
+              value="1"
+            />
+          </div>
+          <button id="dream-next" title="Advance to the next seed" aria-label="Next seed">
+            <i data-icon="next"></i>
+          </button>
+        </div>
+        <div class="dream-meta">
+          <div class="segment" aria-label="Dream track">
+            <button id="dream-learned" aria-pressed="true">Learned</button>
+            <button id="dream-control" aria-pressed="false">Control</button>
+          </div>
+          <span id="dream-caption">Art drawn from simulated scent matches</span>
+          <button id="dream-jump" title="Jump to the next matching step">
+            Next match<i data-icon="arrow"></i>
+          </button>
+        </div>
+      </div>
+    </dialog>
     <dialog id="exports">
       <div class="split">
         <h2>Export experiment</h2>

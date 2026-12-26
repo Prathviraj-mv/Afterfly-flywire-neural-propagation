@@ -2,7 +2,7 @@
 
 A fruit fly brain, three smells, and 48 steps in the dark.
 
-**[Try the live demo](https://prathviraj-mv.github.io/afterfly/)** · Press **R** or choose **Controls → Replay loop** to watch the last three steps.
+**[Try the live demo](https://prathviraj-mv.github.io/afterfly/)** · **[Enter the dream at step 46](https://prathviraj-mv.github.io/afterfly/?seed=42&step=46#dream)**
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/simulator.png">
@@ -12,6 +12,18 @@ A fruit fly brain, three smells, and 48 steps in the dark.
 On the default run, the sequence comes back exactly once. It takes until the last three steps.
 
 Afterfly is a browser experiment in memory replay. It uses the wiring of 139,255 neurons from a single fruit fly. The activity is simulated. I added a memory rule so you can switch it off and see how much of the result depends on it.
+
+## What does a smell look like?
+
+I picked an apple for vinegar, mushrooms for the smell of damp soil, and a fly for pheromone. Press **D** or click **Dream** and the brain breaks into 42,000 points. Each time the model recognizes a scent, the points gather into its shape. During a stretch with no matches you get the blue wiring back.
+
+| [46 · Vinegar](https://prathviraj-mv.github.io/afterfly/?seed=42&step=46#dream) | [47 · Geosmin](https://prathviraj-mv.github.io/afterfly/?seed=42&step=47#dream) | [48 · Pheromone](https://prathviraj-mv.github.io/afterfly/?seed=42&step=48#dream) |
+| --- | --- | --- |
+| ![Orange apple](docs/dream-46.png) | ![Turquoise mushrooms](docs/dream-47.png) | ![Gold fly with translucent wings](docs/dream-48.png) |
+
+Drag to turn the scene. Pause on the fly and switch to **Control**. Same seed, same step, no fly. **Inspect step** opens the underlying activity in the simulator. The pictures are illustrations I assigned to the three labels. There's no image decoder here.
+
+Leave it running and it moves on to seed 43, then 44, and so on. Each seed starts a fresh pair of experiments. The link button copies the current step. The camera saves a PNG. **Wake** returns to the run you left.
 
 ## Run it
 

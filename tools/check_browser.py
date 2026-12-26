@@ -56,6 +56,76 @@ def drawer(page, opened=True):
         assert page.locator("#controls").evaluate("n=>n.scrollWidth <= n.clientWidth")
 
 
+def test_dream(browser, uri, portable):
+    page = browser.new_page(viewport={"width": 1280, "height": 800}, reduced_motion="reduce")
+    if portable:
+        page.context.set_offline(True)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(uri + "#dream")
+    page.wait_for_selector('#dream[open]')
+    page.wait_for_selector('#dream-play[aria-label="Play dream"]')
+    assert page.is_hidden("#dream-share") == portable
+    check_stage(page, "#vision")
+    assert page.inner_text("#dream-title") == "No match"
+    page.click("#dream-jump")
+    assert page.input_value("#dream-seek") == "6"
+    assert page.inner_text("#dream-title") == "Geosmin echo"
+    for i, name in enumerate(("Vinegar echo", "Geosmin echo", "Pheromone · replay"), 46):
+        change(page, "#dream-seek", i)
+        assert page.inner_text("#dream-title") == name
+        page.mouse.move(25, 105)
+        page.screenshot(path=OUT / f"dream-{i}.png")
+    image = download(page, "#dream-photo", "dream.png")
+    assert struct.unpack(">II", image.read_bytes()[16:24]) == (1280, 800)
+    page.click("#dream-control")
+    assert page.input_value("#dream-seek") == "48"
+    assert page.inner_text("#dream-title") == "No match"
+    assert page.is_disabled("#dream-jump")
+    page.click("#dream-learned")
+    page.wait_for_selector("#dream-next:enabled")
+    page.click("#dream-play")
+    page.wait_for_selector('#dream-stat:has-text("Seed 43")')
+    change(page, "#dream-seek", 17)
+    page.click("#dream-inspect")
+    assert page.input_value("#seed") == "43" and page.input_value("#seek") == "14"
+    assert page.is_hidden("#dream")
+    page.keyboard.press("d")
+    assert page.input_value("#dream-seek") == "17"
+    page.click("#dream-next")
+    assert "44" in page.inner_text("#dream-stat")
+    for width, height in [(320, 630), (844, 390)]:
+        page.set_viewport_size({"width": width, "height": height})
+        check_stage(page, "#vision")
+        for btn in ("dream-close", "dream-jump", "dream-next", "dream-inspect"):
+            rect = page.locator("#" + btn).bounding_box()
+            assert 0 <= rect["x"] <= width - rect["width"] + 1
+            assert 0 <= rect["y"] <= height - rect["height"] + 1
+    page.keyboard.press("Escape")
+    page.wait_for_selector('#dream', state="hidden")
+    assert page.input_value("#seed") == "43"
+    page.emulate_media(reduced_motion="no-preference")
+    page.click("#dream-enter")
+    page.wait_for_selector('#dream-play[aria-label="Pause dream"]')
+    page.wait_for_selector('#dream-stat:has-text("18 / 48")')
+    page.click("#dream-close")
+    if not portable:
+        page.emulate_media(reduced_motion="reduce")
+        page.goto(uri + "?seed=42&step=46#dream")
+        page.wait_for_selector('#dream-title:has-text("Vinegar echo")')
+        assert page.input_value("#dream-seek") == "46"
+        page.click("#dream-full")
+        page.wait_for_function("!!document.fullscreenElement")
+        page.keyboard.press("f")
+        page.wait_for_function("!document.fullscreenElement")
+        page.click("#dream-inspect")
+        assert page.inner_text("#signal") == "Vinegar echo"
+        assert "step=" not in page.url
+    assert not errors, errors
+    page.close()
+    print("PASS dream", "offline" if portable else "HTTP", flush=True)
+
+
 def test_browser(browser, uri, portable):
     page = browser.new_page(viewport={"width": 1440, "height": 960}, device_scale_factor=1)
     if portable:
@@ -226,5 +296,7 @@ if __name__ == "__main__":
     with local_browser() as (browser, url):
         if "--offline-only" not in sys.argv:
             test_browser(browser, url, False)
+            test_dream(browser, url, False)
         if "--server-only" not in sys.argv:
             test_browser(browser, (ROOT / "dist" / "Afterfly.html").as_uri(), True)
+            test_dream(browser, (ROOT / "dist" / "Afterfly.html").as_uri(), True)

@@ -2,7 +2,7 @@
 
 A fruit fly brain, three smells, and 48 steps in the dark.
 
-**[Try the live demo](https://prathviraj-mv.github.io/afterfly/)** · **[Follow one burst](https://prathviraj-mv.github.io/afterfly/?seed=42&step=46&track=control#dream)** · **[Lights out](https://prathviraj-mv.github.io/afterfly/#dark)**
+**[Try the live demo](https://prathviraj-mv.github.io/afterfly-flywire-neural-propagation/)** · **[Follow one burst](https://prathviraj-mv.github.io/afterfly-flywire-neural-propagation/?seed=42&step=46&track=control#dream)** · **[Lights out](https://prathviraj-mv.github.io/afterfly-flywire-neural-propagation/#dark)**
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/hop-1.png">
@@ -13,9 +13,9 @@ Afterfly is a browser experiment in memory replay. It uses the wiring of 139,255
 
 ## Follow one burst
 
-Press **D**. With the default settings, you get the same random bursts as the main experiment with memory switched off. Pick [burst 46](https://prathviraj-mv.github.io/afterfly/?seed=42&step=46&track=control&hop=0#dream) and use the right arrow. The 95 filled dots you started with become sources for the next 144 cells. By the second hop, 1,267 cells are active.
+Press **D**. With the default settings, you get the same random bursts as the main experiment with memory switched off. Pick [burst 46](https://prathviraj-mv.github.io/afterfly-flywire-neural-propagation/?seed=42&step=46&track=control&hop=0#dream) and use the right arrow. The 95 filled dots you started with become sources for the next 144 cells. By the second hop, 1,267 cells are active.
 
-| [Hop 1 · 144 cells](https://prathviraj-mv.github.io/afterfly/?seed=42&step=46&track=control&hop=1#dream) | [Hop 2 · 1,267 cells](https://prathviraj-mv.github.io/afterfly/?seed=42&step=46&track=control&hop=2#dream) | [Hop 3 · 1,139 cells](https://prathviraj-mv.github.io/afterfly/?seed=42&step=46&track=control&hop=3#dream) |
+| [Hop 1 · 144 cells](https://prathviraj-mv.github.io/afterfly-flywire-neural-propagation/?seed=42&step=46&track=control&hop=1#dream) | [Hop 2 · 1,267 cells](https://prathviraj-mv.github.io/afterfly-flywire-neural-propagation/?seed=42&step=46&track=control&hop=2#dream) | [Hop 3 · 1,139 cells](https://prathviraj-mv.github.io/afterfly-flywire-neural-propagation/?seed=42&step=46&track=control&hop=3#dream) |
 | --- | --- | --- |
 | ![748 incoming connections](docs/hop-1.png) | ![4,275 incoming connections](docs/hop-2.png) | ![14,281 incoming connections](docs/hop-3.png) |
 
@@ -23,7 +23,7 @@ Click a filled dot. Playback stops and you can see which cells sent it input. Ri
 
 **Cells only** hides all the lines and rings. **Learned** adds the memory rule. The download button saves the current hop as JSON, including FlyWire IDs, coordinates, activations, synapse counts and signed inputs. [How to check a cell by hand](docs/model.md#checking-a-hop)
 
-Each burst gets three hops. The next burst starts a fresh projection. For a continuous chain, open **[Lights out](https://prathviraj-mv.github.io/afterfly/#dark)** and click an active cell to see its inputs from the previous wave.
+Each burst gets three hops. The next burst starts a fresh projection. For a continuous chain, open **[Lights out](https://prathviraj-mv.github.io/afterfly-flywire-neural-propagation/#dark)** and click an active cell to see its inputs from the previous wave.
 
 ## Run it
 

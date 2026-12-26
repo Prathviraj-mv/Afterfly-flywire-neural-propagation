@@ -31,8 +31,9 @@ function openDream() {
   show(time);
   setDrawer(false);
   const index = time < 6 ? 0 : Math.min(47, Math.floor((time - 6) * 2));
-  const start = location.hash === '#dream' ? dreamPosition(location.search) : { track: arm, index };
-  dream.enter(brain.g, { report, frames }, start.track, start.index);
+  const start =
+    location.hash === '#dream' ? dreamPosition(location.search) : { track: 'control', index };
+  dream.enter(brain.g, { report, frames }, start.track, start.index, start.hop);
 }
 $('dream-enter').onclick = openDream;
 function openPassive() {
@@ -223,7 +224,6 @@ function show(t) {
   const color = CUES[label]?.color || '#9699bd';
   const frame = cue ? frames.cues[label] : frames[arm][index];
   const looping = loopStart !== null;
-  const trailCount = looping ? index - loopStart : 0;
   const phase = looping ? 'Loop · ' + (arm === 'learned' ? 'Learned' : 'Control') : 'Rest';
   const title = cue
     ? 'Encoding  ·  0' + (index + 1) + ' / 03'
@@ -244,11 +244,7 @@ function show(t) {
   );
   const matches = report[arm].events.filter((i) => !cue && i + 2 <= index).length;
   $('matches').textContent = matches + ' complete replay' + (matches === 1 ? '' : 's');
-  const trails = [];
-  for (let i = index - trailCount; i < index; i++) {
-    trails.push({ frame: frames[arm][i], color: CUES[report[arm].labels[i]]?.color || '#9699bd' });
-  }
-  brain.set(frame, color, trails);
+  brain.set(frame, color);
 }
 function play(on) {
   playing = !!(on && report && !busy && page === 'simulator');
@@ -270,7 +266,6 @@ function tick(now) {
     }
     if (time >= 30) play(false);
     last = now;
-    brain.draw(now);
   }
   requestAnimationFrame(tick);
 }
@@ -596,7 +591,7 @@ function download(file, name, seed = report.options.seed) {
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 }
 function saveImage() {
-  if (!brain?.still || !report) return;
+  if (!brain?.frame || !report) return;
   const el = document.createElement('canvas'),
     src = $('brain');
   el.width = src.width;
@@ -643,7 +638,7 @@ $('export').onclick = () => {
     return;
   }
   play(false);
-  document.querySelector('[data-file="png"]').hidden = !brain?.still;
+  document.querySelector('[data-file="png"]').hidden = !brain?.frame;
   $('export-name').textContent =
     'Seed ' +
     report.options.seed +
@@ -749,7 +744,8 @@ document.addEventListener('keydown', (e) => {
   wake();
   if (e.key === 'Escape') {
     setDrawer(false);
-    $('pick').hidden = $('coast-pick').hidden = true;
+    $('pick').hidden = true;
+    passive.clearPick();
   }
   if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.target.matches('input, select, textarea'))
     return;

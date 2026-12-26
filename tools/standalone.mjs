@@ -27,7 +27,7 @@ const replace = (text, needle, replacement) => {
 const data = read('data/flywire.bin');
 if (createHash('sha256').update(data).digest('hex') !== DIGEST) throw Error('Corrupt data');
 const worker = ['model', 'validation', 'coast', 'worker'].map(moduleText).join('\n');
-const app = ['model', 'ui', 'brain', 'print', 'verify', 'dark', 'visions', 'dream', 'app']
+const app = ['model', 'ui', 'brain', 'print', 'verify', 'dark', 'dream', 'app']
   .map(moduleText)
   .join('\n');
 let script = replace(

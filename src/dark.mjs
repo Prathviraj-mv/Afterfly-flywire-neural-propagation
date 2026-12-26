@@ -1,4 +1,4 @@
-import { CUES, VERSION, DIGEST } from './model.mjs';
+import { CUES, VERSION, DIGEST, incomingLinks } from './model.mjs';
 import { Brain } from './brain.mjs';
 import { icon, setSeek } from './ui.mjs';
 
@@ -28,7 +28,15 @@ export function darkLab(wake) {
     el('coast-play').disabled = el('coast-seek').disabled = el('coast-save').disabled = true;
   }
   function enter(graph, options, request) {
-    if (!brain) brain = new Brain(el('coast-brain'), graph, el('coast-pick'));
+    if (!brain) {
+      brain = new Brain(el('coast-brain'), graph, el('coast-pick'));
+      brain.onInspect = stop;
+      brain.inputsFor = (id) => {
+        // A forced receptor on a pulse wave is overwritten by external input.
+        if (index < 18 && index % 6 === 0 && graph.inputs[order[index / 6]].includes(id)) return [];
+        return incomingLinks(graph, data[gain].snapshots[index - 1], { ids: [id] }, true);
+      };
+    }
     if (!requested) {
       requested = true;
       order = options.order;
@@ -146,7 +154,7 @@ export function darkLab(wake) {
     brain.cameraChange();
   };
   document.addEventListener('pointerdown', (e) => {
-    if (!el('coast-pick').contains(e.target)) el('coast-pick').hidden = true;
+    if (!el('coast-pick').contains(e.target)) brain?.clearPick();
   });
   el('coast-save').onclick = () => {
     if (!data) return;
@@ -162,6 +170,7 @@ export function darkLab(wake) {
   window.addEventListener('resize', refresh);
   return {
     enter,
+    clearPick: () => brain?.clearPick(),
     reset,
     receive,
     stop,

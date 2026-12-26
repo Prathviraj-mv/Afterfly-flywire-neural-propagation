@@ -509,6 +509,7 @@ footer,
   font: 12px var(--mono);
 }
 #pick,
+#dream-pick,
 #coast-pick {
   position: absolute;
   background: var(--paper);
@@ -518,6 +519,7 @@ footer,
   z-index: 3;
 }
 #pick a,
+#dream-pick a,
 #coast-pick a {
   font: 12px/1.7 var(--mono);
   text-decoration: underline;
@@ -1679,7 +1681,7 @@ dialog [data-file] {
   }
 }
 
-/* The same rest steps, interpreted as a kinetic point sculpture. */
+/* Per-hop propagation viewer. */
 #dream-enter {
   position: absolute;
   z-index: 2;
@@ -1736,7 +1738,7 @@ dialog [data-file] {
   left: 0;
   right: 0;
   padding: clamp(14px, 3vh, 38px) var(--pad);
-  transition: opacity 700ms;
+
   pointer-events: none;
 }
 .dream-top,
@@ -1750,7 +1752,6 @@ dialog [data-file] {
 }
 .dream-top {
   top: 0;
-  background: linear-gradient(#04060dc9, transparent);
 }
 .dream-name {
   font: italic bold 29px/1 var(--serif);
@@ -1791,8 +1792,7 @@ dialog [data-file] {
 }
 .dream-bottom {
   bottom: 0;
-  padding-top: 48px;
-  background: linear-gradient(transparent, #04060dd9 56%, #04060d);
+  padding-top: 0;
 }
 .dream-readout {
   align-items: flex-end;
@@ -1838,7 +1838,7 @@ dialog [data-file] {
 }
 #dream-bars .current {
   opacity: 1;
-  box-shadow: 0 0 15px var(--tone);
+
   border-block: 2px solid white;
   min-height: 32px;
 }
@@ -1875,14 +1875,73 @@ dialog [data-file] {
   font: 12px var(--mono);
   user-select: all;
 }
-#dream.drifting:not(:has(:focus-visible)) :is(.dream-top, .dream-bottom) {
-  opacity: 0;
+.dream-hops {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 9px;
 }
-#dream.drifting:not(:has(:focus-visible)) :is(button, .dream-strip) {
-  pointer-events: none;
+#dream .dream-hops button {
+  padding: 0 15px;
+  border: 1px solid #424c5e;
+  color: #bdc8d9;
 }
-#dream.drifting #vision {
-  cursor: none;
+#dream .dream-hops button[aria-pressed='true'] {
+  background: var(--tone);
+  color: #04060d;
+  border-color: var(--tone);
+}
+.dream-hops span {
+  margin-left: auto;
+  font: 11px var(--mono);
+  color: #a8b4c6;
+}
+#dream-caption .positive {
+  color: #62c9ff;
+}
+#dream-caption .negative {
+  color: #ff966a;
+}
+@media (max-width: 700px) {
+  .dream-hops span {
+    display: none;
+  }
+  #dream .dream-hops button {
+    flex: 1;
+    padding: 0 6px;
+  }
+  #dream-caption {
+    left: 0;
+    white-space: nowrap;
+    letter-spacing: -0.35px;
+  }
+}
+@media (max-width: 440px) {
+  .dream-name em {
+    display: none;
+  }
+}
+@media (max-height: 490px) {
+  .dream-hops {
+    position: absolute;
+    right: var(--pad);
+    bottom: 90px;
+  }
+  .dream-hops span {
+    display: none;
+  }
+  #dream-inspect {
+    position: absolute;
+    right: var(--pad);
+    bottom: 0;
+  }
+  #dream .dream-meta {
+    justify-content: flex-start;
+    gap: 12px;
+  }
+  .dream-top {
+    padding-block: 4px;
+  }
 }
 @media (max-width: 860px) and (min-height: 491px) {
   #dream-enter {

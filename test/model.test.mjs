@@ -9,6 +9,8 @@ import {
   sweep,
   run,
   projector,
+  restProjection,
+  incomingLinks,
   detect,
   MASK,
   DIGEST,
@@ -19,7 +21,6 @@ import { stepAt } from '../src/print.mjs';
 import { readReport, verifyPair } from '../src/verify.mjs';
 import { coast } from '../src/coast.mjs';
 import { dreamLink, dreamPosition } from '../src/dream.mjs';
-import { activityTraces } from '../src/visions.mjs';
 
 test('dream links preserve the project subpath, seed, control, and one-based step', () => {
   const url = new URL(
@@ -27,7 +28,9 @@ test('dream links preserve the project subpath, seed, control, and one-based ste
       'https://example.org/afterfly/#simulator',
       config({ seed: 43, control: 'reverse' }),
       'control',
-      47
+      47,
+      false,
+      2
     )
   );
   assert.equal(url.pathname, '/afterfly/');
@@ -36,45 +39,84 @@ test('dream links preserve the project subpath, seed, control, and one-based ste
   assert.equal(url.searchParams.get('control'), 'reverse');
   assert.equal(url.searchParams.get('step'), '48');
   assert.match(dreamLink(url, config(), 'learned', 1, true), /view=cells#dream$/);
-  assert.deepEqual(dreamPosition(url.search), { track: 'control', index: 47 });
+  assert.deepEqual(dreamPosition(url.search), { track: 'control', index: 47, hop: 2 });
   for (const step of [0, 49, 1.5, 'bad'])
-    assert.deepEqual(dreamPosition('?track=x&step=' + step), { track: 'learned', index: 0 });
+    assert.deepEqual(dreamPosition('?track=x&step=' + step), {
+      track: 'control',
+      index: 0,
+      hop: 0,
+    });
 });
 
-const positions = [0, 0, 0, 100, 20, 5, 10, 70, 25];
-const input = {
-  ids: [0, 1, 2],
-  values: [1, 0.7, 0.4],
-  paths: [
-    [0, 1, 0.35, 0],
-    [1, 2, 0.28, 1],
-  ],
-};
-test('the same neural frame draws identically regardless of label, score or seed', () => {
-  const a = activityTraces(positions, { ...input, label: 0, score: 0.99, seed: 42 });
-  const b = activityTraces(positions, { ...input, label: -1, score: 0, seed: 12345 });
-  assert.deepEqual(a, b);
-  assert.ok(a.length > 3 * 7 && a.every(Number.isFinite));
+test('seed 42 control burst 46 reproduces every wave from the signed FlyWire rows', () => {
+  const propagate = projector(graph);
+  let result;
+  run(templates, config(), undefined, (state, t) => {
+    if (t === 45) result = restProjection(graph, propagate, state);
+  });
+  const { waves, activity } = result;
+  assert.deepEqual(
+    waves.map((w) => w.ids.length),
+    [95, 144, 1267, 1139]
+  );
+  const cumulative = new Float32Array(graph.n);
+  for (const [h, wave] of waves.entries()) {
+    const prev = waves[h - 1];
+    const links = incomingLinks(graph, prev, wave);
+    assert.equal(links.length, [0, 748, 4275, 14281][h]);
+    const sums = new Float64Array(graph.n);
+    for (const { source, target, count, signal } of links) {
+      assert.ok(prev.ids.includes(source));
+      assert.ok(wave.ids.includes(target));
+      const row = graph.edges.subarray(graph.start[source], graph.start[source + 1]);
+      assert.ok(row.some((edge) => (edge & MASK) === target && edge >>> 18 === count));
+      assert.equal(signal < 0, Boolean(graph.meta[source] & 128));
+      sums[target] += signal;
+    }
+    for (const [p, id] of wave.ids.entries()) {
+      if (h) assert.equal(Math.min(1, sums[id] * 1.52), wave.values[p]);
+      cumulative[id] += wave.values[p];
+    }
+  }
+  assert.deepEqual(cumulative, activity);
 });
-test('changing activity, position, signal strength or direction changes the traces', () => {
-  const baseline = activityTraces(positions, input);
-  for (const change of [
-    { values: [0.3, 1, 0.4] },
-    { paths: [[0, 1, 0.15, 0], input.paths[1]] },
-    { paths: [[1, 0, 0.35, 0], input.paths[1]] },
-  ])
-    assert.notDeepEqual(activityTraces(positions, { ...input, ...change }), baseline);
-  assert.notDeepEqual(activityTraces([20, ...positions.slice(1)], input), baseline);
+
+test('weak inhibition is preserved and a cancelled wave stays empty', () => {
+  const g = { n: 3, meta: [0, 128, 0], start: [0, 1, 2, 2], edges: [(1 << 18) | 2, (2 << 18) | 2] };
+  const project = projector(g);
+  const { waves } = project([0, 1], [0.4, 0.001], 2, true);
+  assert.deepEqual(
+    incomingLinks(g, waves[0], waves[1]).map((e) => e.signal),
+    [0.4, -0.001]
+  );
+  const silent = project([0, 1], [0.4, 0.4], 3, true).waves;
+  assert.deepEqual(
+    silent.map((w) => w.ids.length),
+    [2, 0, 0, 0]
+  );
+  assert.deepEqual(incomingLinks(g, silent[0], silent[1]), []);
 });
-test('silence draws nothing and removing currents leaves just the cell positions', () => {
-  assert.equal(activityTraces(positions, { ...input, values: [0, 0, 0] }).length, 0);
-  const cells = activityTraces(positions, { ...input, paths: [] });
-  const full = activityTraces(positions, input);
-  assert.equal(cells.length, 21);
-  const starts = [];
-  for (let i = 0; i < full.length; i += 7)
-    if (full[i + 6] === 0) starts.push(...full.subarray(i, i + 7));
-  assert.deepEqual(new Float32Array(starts), cells);
+
+test('no connection is invented between consecutive bursts', () => {
+  assert.deepEqual(incomingLinks(graph, undefined, signals[1].waves[0]), []);
+  assert.deepEqual(dreamPosition('?hop=4&track=learned'), { index: 0, hop: 0, track: 'learned' });
+});
+
+test('continuous input traces account for each residual activation after the last pulse', () => {
+  let previous;
+  coast(graph, templates, '012', 1.52, (state, t) => {
+    const ids = [];
+    for (const [i, v] of state.entries()) if (v > 0) ids.push(i);
+    const current = { ids, values: ids.map((i) => state[i]) };
+    if (t === 0) {
+      const sums = new Float64Array(graph.n);
+      for (const { target, signal } of incomingLinks(graph, previous, current, true))
+        sums[target] += signal;
+      assert.ok(ids.length > 0);
+      for (const i of ids) assert.equal(Math.fround(Math.min(1, 1.52 * sums[i])), state[i]);
+    }
+    previous = current;
+  });
 });
 
 test('unforced activity can persist without an ordered replay', () => {
@@ -169,7 +211,7 @@ test('templates are unit vectors driven by input propagation', () => {
     const vector = templates[i];
     assert.ok(Math.abs(1 - vector.reduce((s, x) => s + x * x, 0)) < 1e-10);
     assert.ok(vector.filter((v) => v > 0).length >= 160);
-    assert.ok(signals[i].paths.length > 0);
+    assert.equal(signals[i].waves.length, 6);
     for (let j = 0; j < vector.length; j++)
       if (vector[j] > 0) assert.ok(signals[i].activity[graph.kc[j]] > 0);
   }

@@ -67,19 +67,19 @@ Test screenshots and downloads go to .cache/checks/. The separate
 `readme_figures.py` script captures seed 42 in both conditions, checks
 the three labels against the text in the README, and writes the figures
 directly to docs/. The optional `render_loop.py` script uses imageio-ffmpeg
-to encode the three-step orbit for the README. No data is uploaded.
+to encode the input and three hops of seed 42, burst 46 with memory off.
+It also saves each hop to `docs/hop-{1,2,3}.png`. No data is uploaded.
 
 Dream mode uses the same simulated frames as the simulator.
-`src/dream.mjs` handles the clock, playback and handoff between seeds.
-`src/visions.mjs` builds streamlines from the cell positions, amplitudes and
-directed signals in each frame. Keep that computation independent of the
-classifier. Test both a silent frame and a frame with its label changed.
-The browser tests save paused views of steps 46–48 to
-`.cache/checks/dream-{46,47,48}.png`. Review them before updating the
-corresponding files in `docs/`.
+`src/dream.mjs` handles playback and handoff between seeds. The projector
+in `src/model.mjs` records full wavefronts before they are summed.
+`incomingLinks` reads the FlyWire rows for those sources. Keep the
+renderer in `src/brain.mjs` independent of the scent classifier.
+Test silence, signed cancellation and exact reconstruction of each target
+from its inputs. The browser tests check the exported JSON too.
 
-The optional 27-second silent demo uses the actual renderer, including the
-camera moving around the 3D graph. It accelerates rest and slows down the
+The optional 27-second silent demo uses the same fixed camera and renderer.
+It accelerates rest and slows down the
 last replay for readability. Titles describe the reference result for seed
 42. Recheck those titles if you change the model. Outputs land in dist/.
 To prepare distributable archives after checking the project, run

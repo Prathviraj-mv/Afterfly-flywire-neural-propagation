@@ -78,27 +78,31 @@ export function unpack(buffer) {
   return { n, m, synapses, ids, xyz, meta, start, edges, kc, inputs };
 }
 
+export function outgoingScale({ start, edges, meta }, i) {
+  let sum = 0;
+  for (let j = start[i]; j < start[i + 1]; j++) sum += edges[j] >>> 18;
+  return (meta[i] & 128 ? -1 : 1) / Math.max(1, sum);
+}
+
 // Row-normalized signed spreading activation. Each wave uses only the
 // previous wave. Sparse frontiers keep all edges available without a GPU.
 export function projector(graph) {
-  const { n, meta, start, edges } = graph;
+  const { n, start, edges } = graph;
   const weight = new Float32Array(edges.length);
   const drive = new Float64Array(n),
     seen = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
-    let sum = 0;
-    for (let j = start[i]; j < start[i + 1]; j++) sum += edges[j] >>> 18;
-    const scale = (meta[i] & 128 ? -1 : 1) / Math.max(1, sum);
+    const scale = outgoingScale(graph, i);
     for (let j = start[i]; j < start[i + 1]; j++) weight[j] = (edges[j] >>> 18) * scale;
   }
   return (cells, values, hops = 4, record = false) => {
     const activity = new Float32Array(n);
-    const paths = [];
+    const waves = [];
     let front = Array.from(cells),
       amp = values || front.map(() => 1);
     for (let h = 0; h <= hops; h++) {
-      const touched = [],
-        candidates = [];
+      if (record) waves.push({ ids: Uint32Array.from(front), values: Float64Array.from(amp) });
+      const touched = [];
       for (let p = 0; p < front.length; p++) {
         const i = front[p],
           a = amp[p];
@@ -112,10 +116,8 @@ export function projector(graph) {
             touched.push(k);
           }
           drive[k] += signal;
-          if (record && signal > 0.003) candidates.push([i, k, signal, h]);
         }
       }
-      if (record) paths.push(...candidates.sort((a, b) => b[2] - a[2]).slice(0, 90));
       front = [];
       amp = [];
       for (const k of touched) {
@@ -128,8 +130,42 @@ export function projector(graph) {
         seen[k] = 0;
       }
     }
-    return { activity, paths };
+    return { activity, waves };
   };
+}
+
+// Reconstruct only the selected hop. Use the projector's Float32 edge weights
+// and its original summation order, including negative contributions.
+export function incomingLinks(graph, previous, current, continuous = false) {
+  const links = [];
+  if (!previous || !current.ids.length) return links;
+  const active = new Set(current.ids);
+  const { start, edges } = graph;
+  for (const [p, source] of previous.ids.entries()) {
+    const scale = outgoingScale(graph, source);
+    for (let j = start[source]; j < start[source + 1]; j++) {
+      const target = edges[j] & MASK;
+      if (!active.has(target)) continue;
+      const count = edges[j] >>> 18;
+      // Lights out uses a Float64 row factor before multiplying by synapse count.
+      const signal = continuous
+        ? previous.values[p] * scale * count
+        : previous.values[p] * Math.fround(count * scale);
+      if (signal) links.push({ source, target, signal, count });
+    }
+  }
+  return links;
+}
+
+export function restProjection(graph, propagate, state) {
+  const ids = [],
+    amps = [];
+  for (let k = 0; k < state.length; k++)
+    if (state[k] > 0.002) {
+      ids.push(graph.kc[k]);
+      amps.push(state[k] * 4);
+    }
+  return propagate(ids, amps, 3, true);
 }
 
 function unit(values) {

@@ -64,7 +64,6 @@ async () => {
       c.fillRect(x + w * (step + 1) - 2, 558, 1.5, 80);
     }
   }
-  const ease = (t) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, t)));
   window.movie = (t) => {
     c.fillStyle = '#090911';
     c.fillRect(0, 0, 1280, 720);
@@ -78,24 +77,10 @@ async () => {
     const idx = rest ? report.learned.labels[step] : Math.min(2, Math.floor(t / 2.5));
     const cue = CUES[idx],
       color = cue?.color || '#9992c6';
-    const final = ease((t - 21.6) / 0.9);
-    if (final < 1) {
-      brain.camera.yaw = 0.55 * Math.sin(t * 0.24 - 0.82);
-      brain.camera.pitch = 0.16 * Math.cos(t * 0.37);
-      brain.camera.zoom = 1 + 0.055 * Math.sin(t * 0.62);
-      brain.project();
+    if (t < 22) {
       brain.set(rest ? frames.learned[step] : frames.cues[idx], color);
-      brain.draw(t * 1000);
       c.save();
-      c.globalAlpha = 1 - final;
       c.drawImage(layer, 120, 28);
-      const fade = c.createLinearGradient(0, 20, 0, 553);
-      fade.addColorStop(0, '#090911');
-      fade.addColorStop(0.16, '#09091100');
-      fade.addColorStop(0.84, '#09091100');
-      fade.addColorStop(1, '#090911');
-      c.fillStyle = fade;
-      c.fillRect(120, 28, 1040, 530);
       label(
         rest ? 'REST   /   NO SCENT INPUT' : 'ENCODING   /   0' + (idx + 1) + ' OF 03',
         1222,
@@ -140,9 +125,8 @@ async () => {
       }
       c.restore();
     }
-    if (final > 0) {
+    if (t >= 22) {
       c.save();
-      c.globalAlpha = final;
       c.drawImage(paper, 585, 24, 650, 650);
       label('DREAM PRINT   /   SEED 42', 58, 208, '18px IBM', violet);
       label('One replay.', 54, 297, '550 66px Space');

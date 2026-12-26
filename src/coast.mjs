@@ -1,15 +1,11 @@
 // Separate experiment: sensory pulses, then no drive, noise, or memory matrix.
 // Each step continues from the preceding wave, with no activity reset.
-import { CUES, MASK, STEPS, template, THRESHOLD, detect } from './model.mjs';
+import { CUES, MASK, STEPS, template, THRESHOLD, detect, outgoingScale } from './model.mjs';
 
 export function coast(graph, templates, order, gain = 1.52, emit) {
-  const { n, edges, start, meta, kc } = graph;
+  const { n, edges, start, kc } = graph;
   const signScale = new Float64Array(n);
-  for (let i = 0; i < n; i++) {
-    let outgoing = 0;
-    for (let j = start[i]; j < start[i + 1]; j++) outgoing += edges[j] >>> 18;
-    signScale[i] = (meta[i] & 128 ? -1 : 1) / Math.max(1, outgoing);
-  }
+  for (let i = 0; i < n; i++) signScale[i] = outgoingScale(graph, i);
   const drive = new Float64Array(n);
   let state = new Float32Array(n),
     next = new Float32Array(n);

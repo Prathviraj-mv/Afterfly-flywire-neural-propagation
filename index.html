@@ -291,8 +291,8 @@
             </div>
             <p id="passive-detail"></p>
             <p>
-              Each wave passes activity to connected cells. Gain scales the signal. Persistent
-              activity alone does not establish replay.
+              Click an active cell to pause and see its inputs from the preceding wave. Blue lines
+              carry positive signals and orange lines carry negative ones. Gain scales their sum.
             </p>
             <button class="outline" id="coast-save" disabled>
               <i data-icon="download"></i>Save all three runs · JSON
@@ -398,9 +398,8 @@
           <h2>01 &nbsp; Map the circuit</h2>
           <p>
             The dots are 139,255 reconstructed neurons in the FlyWire adult female fruit fly brain,
-            release 783. Each uses one representative position. Curves connect selected pairs of
-            neurons and illustrate connectivity. Their shapes are artistic, not traced axons. Bright
-            pulses follow modeled activity. Click a dot to inspect its FlyWire ID.
+            release 783. Each uses one representative position. The simulator shows cumulative
+            activity for one cue or burst. Click a dot to inspect its FlyWire ID.
           </p>
           <p>
             We sum connection counts across brain regions for each directed pair. All 2,700,513
@@ -472,19 +471,25 @@
             gain can sustain activity in this simplified model without reproducing a learned
             pattern.
           </p>
-          <h2>07 &nbsp; Draw a dream</h2>
+          <h2>07 &nbsp; Follow a burst</h2>
           <p>
-            Every rest step supplies the positions and simulated activity of cells in the three-hop
-            display, plus up to 90 of the strongest positive signals per hop. Each connection adds a
-            local current along and around its direction. We follow the combined field from each
-            active cell in both directions. Brighter lines start at more active cells. The direction
-            of a line determines its color. The curls are a visual convention, not measured
-            currents. The drawing never receives a scent label or score.
+            Press D to see the input and three successive hops. Each burst starts a new projection.
+            With Memory off, the initial activity comes from seeded random Kenyon cell inputs.
+            Learned adds the experiment’s synthetic memory rule. Each component above 0.002 is
+            multiplied by four for the projection. This display does not affect replay scores.
           </p>
           <p>
-            Choose <b>Cells only</b> to see where the lines start. The timeline shows relative total
-            activity. Every step gets the same playback time and the next seed follows step 48.
-            Choose <b>Inspect step</b> for the original wiring view and scent classification.
+            Filled dots show current activation on a logarithmic scale. Rings mark sources in the
+            preceding hop. Every straight line represents a directed FlyWire connection into a
+            currently active cell. The coordinates give one point per neuron, so the line cannot
+            show its axon shape. Blue and orange indicate positive and negative contributions under
+            the model’s sign rule. Click a filled dot to isolate its inputs. Use the arrow keys to
+            step through hops.
+          </p>
+          <p>
+            Each hop lasts one second on screen. The model has no biological clock. The bars show
+            relative total activity for each burst. Inspect step returns to the cumulative simulator
+            view. Lights out follows continuous propagation after the last stimulus.
           </p>
           <h2>Data and reading</h2>
           <ul>
@@ -517,11 +522,19 @@
     <dialog id="dream" aria-label="Dream mode" aria-describedby="dream-caption">
       <canvas
         id="vision"
-        aria-label="Flow lines from active cells and simulated signal paths. Drag to rotate."
+        aria-label="Simulated activation on FlyWire connections. Drag to rotate, scroll to zoom, click an active cell to inspect."
       ></canvas>
+      <div id="dream-pick" hidden></div>
       <div class="dream-top">
-        <span class="dream-name">Afterfly<span>.</span> <em>Dream</em></span>
+        <span class="dream-name">Afterfly<span>.</span> <em>Propagation</em></span>
         <div class="dream-tools">
+          <button
+            id="dream-data"
+            title="Download this hop as JSON"
+            aria-label="Download this hop as JSON"
+          >
+            <i data-icon="download"></i>
+          </button>
           <button
             id="dream-share"
             aria-label="Copy link to this step"
@@ -542,6 +555,11 @@
       </div>
       <div id="dream-status" hidden role="status"></div>
       <div class="dream-bottom">
+        <div class="dream-hops" role="group" aria-label="Propagation hop">
+          <button data-hop="0">Input</button><button data-hop="1">Hop 1</button
+          ><button data-hop="2">Hop 2</button><button data-hop="3">Hop 3</button>
+          <span>Simulated · Click a cell to trace inputs</span>
+        </div>
         <div class="dream-readout">
           <div>
             <div id="dream-stat"></div>
@@ -573,11 +591,11 @@
             <button id="dream-learned" aria-pressed="true">Learned</button>
             <button id="dream-control" aria-pressed="false">Control</button>
           </div>
-          <span id="dream-caption">Flow from simulated neural activity</span>
+          <span id="dream-caption">Simulated activity</span>
           <button
             id="dream-cells"
             aria-pressed="false"
-            title="Show the active cell positions without trails"
+            title="Show the active cell positions without connections"
           >
             <i data-icon="iris"></i>Cells only
           </button>

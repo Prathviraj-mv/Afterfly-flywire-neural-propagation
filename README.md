@@ -2,30 +2,28 @@
 
 A fruit fly brain, three smells, and 48 steps in the dark.
 
-**[Try the live demo](https://prathviraj-mv.github.io/afterfly/)** · **[Watch the flow](https://prathviraj-mv.github.io/afterfly/?seed=42&step=46#dream)** · **[Watch with memory off](https://prathviraj-mv.github.io/afterfly/?seed=42&step=46&track=control#dream)**
+**[Try the live demo](https://prathviraj-mv.github.io/afterfly/)** · **[Follow one burst](https://prathviraj-mv.github.io/afterfly/?seed=42&step=46&track=control#dream)** · **[Lights out](https://prathviraj-mv.github.io/afterfly/#dark)**
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/simulator.png">
-  <img src="docs/afterfly.gif" width="900" alt="Seed 42 in slow motion. Vinegar, geosmin and pheromone light up in sequence across the fly brain.">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/hop-1.png">
+  <img src="docs/afterfly.gif" width="900" alt="Seed 42 with memory off. Burst 46 starts in 95 cells and spreads through three hops.">
 </picture>
-
-On the default run, the sequence comes back exactly once. It takes until the last three steps.
 
 Afterfly is a browser experiment in memory replay. It uses the wiring of 139,255 neurons from a single fruit fly. The activity is simulated. I added a memory rule so you can switch it off and see how much of the result depends on it.
 
-## Where do the shapes come from?
+## Follow one burst
 
-Press **D** or click **Dream**. Pause on step 46 and turn on **Cells only**. Those 2,737 dots are the active cells in the simulated burst and its three downstream hops. Turn the trails back on. Each line starts at one of those dots.
+Press **D**. With the default settings, you get the same random bursts as the main experiment with memory switched off. Pick [burst 46](https://prathviraj-mv.github.io/afterfly/?seed=42&step=46&track=control&hop=0#dream) and use the right arrow. The 95 filled dots you started with become sources for the next 144 cells. By the second hop, 1,267 cells are active.
 
-| [Step 46](https://prathviraj-mv.github.io/afterfly/?seed=42&step=46#dream) | [Step 47](https://prathviraj-mv.github.io/afterfly/?seed=42&step=47#dream) | [Step 48](https://prathviraj-mv.github.io/afterfly/?seed=42&step=48#dream) |
+| [Hop 1 · 144 cells](https://prathviraj-mv.github.io/afterfly/?seed=42&step=46&track=control&hop=1#dream) | [Hop 2 · 1,267 cells](https://prathviraj-mv.github.io/afterfly/?seed=42&step=46&track=control&hop=2#dream) | [Hop 3 · 1,139 cells](https://prathviraj-mv.github.io/afterfly/?seed=42&step=46&track=control&hop=3#dream) |
 | --- | --- | --- |
-| ![Flow from 2,737 active cells](docs/dream-46.png) | ![Flow from 2,876 active cells](docs/dream-47.png) | ![Flow from 2,752 active cells](docs/dream-48.png) |
+| ![748 incoming connections](docs/hop-1.png) | ![4,275 incoming connections](docs/hop-2.png) | ![14,281 incoming connections](docs/hop-3.png) |
 
-The [renderer](src/visions.mjs) gets cell positions, activity levels and the strongest simulated signals between cells. It has no list of objects or scent labels. I chose a rule for turning each signal into a local swirl. Where many signals overlap, their directions add or cancel. The lines follow that combined field. Their color comes from direction and their brightness depends on activity.
+Click a filled dot. Playback stops and you can see which cells sent it input. Rings are sources, blue lines add activity and orange lines subtract it. Every line stands for a directed pair in FlyWire. We have one position per neuron, so we draw a straight line between the two points. The bends of the actual axon are unknown here.
 
-Drag to rotate. Switch to **Memory off** on the same step and see which features survive. Both runs start from the same random bursts. The swirls are a way of drawing those signals. They don't tell us what a fly sees. [How the drawing works](docs/model.md#drawing-the-flow)
+**Cells only** hides all the lines and rings. **Learned** adds the memory rule. The download button saves the current hop as JSON, including FlyWire IDs, coordinates, activations, synapse counts and signed inputs. [How to check a cell by hand](docs/model.md#checking-a-hop)
 
-Leave it running and it moves on to seed 43, then 44, and so on. Each seed starts a fresh pair of experiments. The link button copies the current step. The camera saves a PNG. **Inspect step** opens the wiring view for that frame. **Wake** returns to the run you left.
+Each burst gets three hops. The next burst starts a fresh projection. For a continuous chain, open **[Lights out](https://prathviraj-mv.github.io/afterfly/#dark)** and click an active cell to see its inputs from the previous wave.
 
 ## Run it
 
@@ -39,7 +37,7 @@ The graph and fonts are in the repo. There's nothing to install. To make a singl
 
 ## Look at the last three steps
 
-Press **R**. The viewer loops steps 46–48 at a third of normal speed. Orange lingers under green, then gold. The fading colors are a long exposure of earlier steps. The moving dots trace the current step.
+In the main simulator, press **R**. The viewer loops steps 46–48 at a third of normal speed. Each step shows the activity summed over the input and three hops. The color tells you which scent the decoder matched.
 
 Press **C** to open the drawer and switch from **Learned** to **Control**. The loop stays on the same three steps. Both runs use seed 42 and get exactly the same random input.
 
@@ -89,7 +87,7 @@ Start at twelve o'clock and go clockwise. Each slice is one rest step. The threa
 
 Drag to rotate, Shift-drag to pan, and scroll or pinch to zoom. Click a neuron for its FlyWire ID. **Space** pauses playback, **F** toggles fullscreen, and **Esc** closes the drawer. The clock measures playback time.
 
-For runs with several replays, open **Evidence**, click the steps you want, then press **R**. Press **R** again or scrub the timeline to leave the loop. The camera button saves the exposure with its trails.
+For runs with several replays, open **Evidence**, click the steps you want, then press **R**. Press **R** again or scrub the timeline to leave the loop. The camera button saves the current view.
 
 **Export** saves a PNG, a CSV with one row for each of the 96 steps across both runs, or a JSON file. Open **Evidence** first if you want the 32-seed comparison and wiring checks in the JSON. **Import** reruns the pair locally and compares each step to the saved scores. It skips the optional batch results.
 

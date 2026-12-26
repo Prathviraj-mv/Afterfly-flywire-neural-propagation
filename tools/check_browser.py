@@ -56,6 +56,23 @@ def drawer(page, opened=True):
         assert page.locator("#controls").evaluate("n=>n.scrollWidth <= n.clientWidth")
 
 
+def inspect_active(page, canvas, pick):
+    point = page.locator(canvas).evaluate("""c => {
+        const {width:w,height:h}=c;
+        const p=c.getContext('2d').getImageData(0,0,w,h).data;
+        for(let y=100;y<h-230;y++) for(let x=60;x<w-60;x++){
+            const i=4*(y*w+x);
+            if(c.id==='vision' ? p[i]>=235 && p[i+2]>240 :
+              p[i+2]>170 && p[i+2]-p[i]>50 && p[i+1]-p[i]>30) return [x,y];
+        }
+    }""")
+    assert point, canvas
+    page.mouse.click(*point)
+    page.wait_for_selector(pick + ":visible", timeout=4000)
+    assert "inputs · net" in page.inner_text(pick)
+    assert "data_version=783" in page.get_attribute(pick+" a", "href")
+
+
 def test_dream(browser, uri, portable):
     page = browser.new_page(viewport={"width": 1280, "height": 800}, reduced_motion="reduce")
     if portable:
@@ -67,7 +84,10 @@ def test_dream(browser, uri, portable):
     page.wait_for_selector('#dream-play[aria-label="Play dream"]')
     assert page.is_hidden("#dream-share") == portable
     check_stage(page, "#vision")
-    assert page.inner_text("#dream-title") == "2,121 active cells"
+    assert page.inner_text("#dream-title") == "96 active cells"
+    assert page.get_attribute("#dream-control", "aria-pressed") == "true"
+    page.keyboard.press("ArrowRight")
+    assert page.inner_text("#dream-title") == "134 active cells"
     def pixels():
         return page.locator("#vision").evaluate("c=>c.toDataURL()")
     first = pixels()
@@ -75,14 +95,36 @@ def test_dream(browser, uri, portable):
     assert pixels() != first
     page.click("#dream-cells")
     assert pixels() == first
-    for i, count in enumerate(("2,737", "2,876", "2,752"), 46):
-        change(page, "#dream-seek", i)
+    inspect_active(page, "#vision", "#dream-pick")
+    assert pixels() != first
+    page.mouse.click(10, 150)
+    assert pixels() == first
+    change(page, "#dream-seek", 46)
+    for i, count in enumerate(("144", "1,267", "1,139"), 1):
+        page.click(f'[data-hop="{i}"]')
         assert page.inner_text("#dream-title") == count + " active cells"
         assert pixels() != first
         page.mouse.move(25, 105)
-        page.screenshot(path=OUT / f"dream-{i}.png")
+        page.screenshot(path=OUT / f"hop-{i}.png")
     image = download(page, "#dream-photo", "dream.png")
     assert struct.unpack(">II", image.read_bytes()[16:24]) == (1280, 800)
+    data = json.loads(download(page, "#dream-data", "hop.json").read_text())
+    assert (data["burst"], data["hop"], data["track"]) == (46, 3, "control")
+    assert len(data["links"]) == 14281
+    sums = {c["id"]: 0 for c in data["current"]}
+    for link in data["links"]:
+        sums[link["target"]] += link["signal"]
+    for c in data["current"]:
+        assert min(1, 1.52 * sums[c["id"]]) == c["activation"]
+    frozen = pixels()
+    page.wait_for_timeout(1050)
+    assert pixels() == frozen
+    page.keyboard.press("ArrowRight")
+    assert page.input_value("#dream-seek") == "47"
+    assert page.inner_text("#dream-title") == "94 active cells"
+    change(page, "#dream-seek", 48)
+    page.click('[data-hop="2"]')
+    page.click("#dream-learned")
     learned = pixels()
     page.click("#dream-control")
     assert page.input_value("#dream-seek") == "48"
@@ -117,8 +159,8 @@ def test_dream(browser, uri, portable):
     page.click("#dream-close")
     if not portable:
         page.emulate_media(reduced_motion="reduce")
-        page.goto(uri + "?seed=42&step=46#dream")
-        page.wait_for_selector('#dream-title:has-text("2,737 active cells")')
+        page.goto(uri + "?seed=42&step=46&track=learned&hop=1#dream")
+        page.wait_for_selector('#dream-title:has-text("254 active cells")')
         assert page.input_value("#dream-seek") == "46"
         page.click("#dream-full")
         page.wait_for_function("!!document.fullscreenElement")
@@ -126,7 +168,7 @@ def test_dream(browser, uri, portable):
         page.wait_for_function("!document.fullscreenElement")
         page.click("#dream-inspect")
         assert page.inner_text("#signal") == "Vinegar echo"
-        assert "step=" not in page.url
+        assert "step=" not in page.url and "hop=" not in page.url
     assert not errors, errors
     page.close()
     print("PASS dream", "offline" if portable else "HTTP", flush=True)
@@ -210,7 +252,7 @@ def test_browser(browser, uri, portable):
     page.keyboard.press("r")
     page.wait_for_selector('#loop[aria-pressed="true"]', state="attached")
     page.wait_for_selector('#signal:has-text("Pheromone echo")')
-    page.screenshot(path=OUT / "trails.png")
+    page.screenshot(path=OUT / "replay-loop.png")
     page.wait_for_selector('#signal:has-text("Vinegar echo")')
     page.mouse.move(100, 300)
     page.click("#play")
@@ -261,6 +303,9 @@ def test_browser(browser, uri, portable):
     page.click('[data-page="dark"]')
     page.wait_for_selector("#coast-play:enabled")
     check_stage(page, "#coast-brain")
+    inspect_active(page, "#coast-brain", "#coast-pick")
+    page.keyboard.press("Escape")
+    assert page.is_hidden("#coast-pick")
     change(page, "#coast-seek", 10)
     assert page.input_value("#coast-step") == "10"
     drawer(page)

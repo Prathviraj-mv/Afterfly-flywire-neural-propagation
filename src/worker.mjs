@@ -1,10 +1,10 @@
-import { unpack, encode, run, sweep, config } from './model.mjs';
+import { unpack, encode, run, sweep, config, restProjection } from './model.mjs';
 import { validate } from './validation.mjs';
 import { coast } from './coast.mjs';
 
 let graph, encoder, cues;
 function frame(response) {
-  const { activity, paths } = response;
+  const { activity, waves } = response;
   const ids = [],
     amplitudes = [];
   for (let i = 0; i < activity.length; i++) {
@@ -12,20 +12,11 @@ function frame(response) {
     ids.push(i);
     amplitudes.push(activity[i]);
   }
-  return { ids: new Uint32Array(ids), values: new Float32Array(amplitudes), paths };
+  return { ids: new Uint32Array(ids), values: new Float32Array(amplitudes), waves };
 }
 
 function emitFrame(list) {
-  return (state) => {
-    const ids = [],
-      amps = [];
-    for (let k = 0; k < state.length; k++)
-      if (state[k] > 0.002) {
-        ids.push(graph.kc[k]);
-        amps.push(state[k] * 4);
-      }
-    list.push(frame(encoder.propagate(ids, amps, 3, true)));
-  };
+  return (state) => list.push(frame(restProjection(graph, encoder.propagate, state)));
 }
 
 self.onmessage = ({ data }) => {
@@ -40,7 +31,7 @@ self.onmessage = ({ data }) => {
       const runs = [1, 1.52, 1.8].map((gain) => {
         const snapshots = [];
         const result = coast(graph, encoder.templates, options.order, gain, (activity) =>
-          snapshots.push(frame({ activity, paths: [] }))
+          snapshots.push(frame({ activity }))
         );
         return { result, snapshots };
       });
